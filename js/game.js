@@ -17,7 +17,8 @@
   var SPELLS = {
     volley: { name: 'Arrow Volley', cost: 45, cd: 13, icon: '🏹', r: 130, tip: 'Rain arrows on a spot' },
     freeze: { name: 'Cold Snap', cost: 35, cd: 16, icon: '❄️', r: 170, tip: 'Freeze enemies in an area' },
-    mend: { name: 'Mend', cost: 40, cd: 18, icon: '✚', r: 190, tip: 'Heal your army, repair your statue' }
+    mend: { name: 'Mend', cost: 40, cd: 18, icon: '✚', r: 190, tip: 'Heal your army, repair your statue' },
+    blast: { name: 'Dummy Blast', cost: 50, cd: 20, icon: '💥', r: 150, tip: 'Blow enemies sky-high' }
   };
   var STANCES = [
     { key: 'attack', name: 'ATTACK', icon: '⚔️', tip: 'March on the enemy statue (Z)' },
@@ -58,7 +59,7 @@
     drag: null, hintT: 0,
     stance: 'attack', sel: [], marquee: null, pointer: null, arming: null,
     mana: 40,
-    spells: { volley: { cd: 0 }, freeze: { cd: 0 }, mend: { cd: 0 } },
+    spells: { volley: { cd: 0 }, freeze: { cd: 0 }, mend: { cd: 0 }, blast: { cd: 0 } },
     upg: { mine: 0, blades: 0, armor: 0 },
     auto: {}
   };
@@ -70,6 +71,7 @@
   function rnd(a, b) { return a + Math.random() * (b - a); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function approach(v, target, dt) { return v + (target - v) * Math.min(1, dt * 10); }
+  function sfx(name) { if (window.SFX) SFX.play(name); }
 
   // Walk outward from the gate until there is a clear patch of ground, so a new
   // dummy never materialises inside its neighbour (and never gets shoved backwards).
@@ -111,6 +113,7 @@
     if (key === 'miner' && side === 'enemy') u.state = 'march';
     S.units.push(u);
     if (!silent) puff(x, GROUND, 8, side === 'player' ? '#cfe6ff' : '#ffd3cf');
+    if (!silent && side === 'player') sfx('spawn');
     return u;
   }
 
@@ -246,21 +249,71 @@
     }
 
     var dmg = dmgOf(u);
-    hitUnit(target, dmg, u);
+    var dir = target.x >= u.x ? 1 : -1;
+    hitUnit(target, dmg, u, meleeKick(u, dir));
     if (def.aoe) {
       S.units.forEach(function (o) {
         if (o === target || o.dead || o.side === u.side) return;
-        if (Math.abs(o.x - target.x) <= def.aoe) hitUnit(o, dmg * 0.6, u);
+        var d2 = o.x >= u.x ? 1 : -1;
+        if (Math.abs(o.x - target.x) <= def.aoe) hitUnit(o, dmg * 0.6, u, { vx: 480 * d2, vy: -520, spin: 4 * d2, down: 1 });
       });
       puff(target.x, GROUND, 6, u.side === 'player' ? '#cfe6ff' : '#ffd3cf');
       shake(6);
     }
   }
 
-  function hitUnit(t, raw, from) {
+  // How hard each melee weapon shoves. Giant clubs knock dummies off their feet.
+  function meleeKick(u, dir) {
+    if (u.key === 'giant') return { vx: 640 * dir, vy: -620, spin: 6 * dir, down: 1 };
+    if (u.key === 'spear') return { vx: 320 * dir, vy: -260 };
+    return { vx: 240 * dir, vy: -240 };
+  }
+
+  // The rig pose a unit is showing right now (shared by drawing and ragdoll spawn).
+  function poseOf(u) {
+    if (u.clip === 'walk') return clipPose('walk', (u.walkPhase % 1) * CLIPS.walk.dur);
+    return clipPose(u.clip, u.clipT);
+  }
+
+  function makeRag(u) {
+    var rag = Ragdoll.fromPose(u.x, GROUND, u.scale, u.facing, poseOf(u));
+    rag.groundY = GROUND + 6;
+    rag.minX = 10;
+    rag.maxX = WORLD_W - 10;
+    return rag;
+  }
+
+  // Knock a living dummy flat. It lies there until updateRagdolls stands it up.
+  function knock(u, kick) {
+    if (!u.rag) u.rag = makeRag(u);
+    u.rag.pull = null;
+    u.rag.push(kick.vx, kick.vy, kick.spin || 0);
+    u.downT = 0;
+    u.kbv = 0;
+    u.hitDone = true;
+    sfx('boing');
+  }
+
+  function hitUnit(t, raw, from, kick) {
     if (t.dead) return;
     t.hp -= raw * (1 - armorOf(t));
     t.flash = 0.16;
+    sfx('hit');
+    var dir = from && from.x != null ? (t.x >= from.x ? 1 : -1) : -t.facing;
+    if (t.hp <= 0) {
+      spark(t.x, GROUND - 70 * t.scale, from && from.side === 'player' ? '#ffe9b0' : '#ff9c8f');
+      killUnit(t, kick || { vx: 220 * dir, vy: -260 });
+      return;
+    }
+    if (kick) {
+      if (kick.down && (t.key !== 'giant' || kick.down === 2)) knock(t, kick);
+      else if (t.rag) t.rag.push(kick.vx * 0.5, kick.vy * 0.5, 0);
+      else t.kbv = (t.kbv || 0) + kick.vx * 0.35 / t.scale;
+    }
+    if (t.rag) {
+      spark(t.rag.p[1].x, t.rag.p[1].y, from && from.side === 'player' ? '#ffe9b0' : '#ff9c8f');
+      return;
+    }
     // A flinch must not cancel a swing that is already in the air: otherwise the
     // dummy that gets tapped first can never finish an attack, and every 1v1 turns
     // into a coin flip decided by who was hit 0.2s earlier.
@@ -272,16 +325,35 @@
       t.stun = Math.min(t.stun, 0.05);
     }
     spark(t.x, GROUND - 70 * t.scale, from && from.side === 'player' ? '#ffe9b0' : '#ff9c8f');
-    if (t.hp <= 0) killUnit(t);
   }
 
-  function killUnit(t) {
+  // Death hands the body to the ragdoll: a killing blow always sends it flying a bit.
+  function killUnit(t, kick) {
+    kick = kick || { vx: 220 * -t.facing, vy: -260 };
+    var dir = kick.vx >= 0 ? 1 : -1;
     t.dead = true;
     t.hp = 0;
     t.state = 'dead';
-    setClip(t, 'fall');
+    t.cmd = null;
     t.deathT = 0;
+    if (!t.rag) t.rag = makeRag(t);
+    t.rag.pull = null;
+    t.rag.push(kick.vx * 1.2, Math.max(-1150, kick.vy * 1.2 - 100), (kick.spin || 0) + dir * 3);
+    t.rag.bowl = 2;
     puff(t.x, GROUND, 10, '#d8d0be');
+    sfx('thud');
+  }
+
+  // Shove every lying body near x (corpses and knocked-down dummies alike).
+  function pushBodies(x, r, power, lift) {
+    S.units.forEach(function (u) {
+      if (!u.rag) return;
+      var dx = u.rag.hipX() - x;
+      if (Math.abs(dx) > r) return;
+      var k = 1 - Math.abs(dx) / r * 0.6;
+      var d = dx >= 0 ? 1 : -1;
+      u.rag.push(d * power * k, -lift * k, d * 4 * k);
+    });
   }
 
   function launchShot(u, target) {
@@ -301,6 +373,7 @@
       dmg: dmgOf(u), aoe: u.def.aoe || 0, life: 3.5, t: 0, spin: 0
     });
     if (u.key === 'archer') S.fx.push({ kind: 'dust', x: fromX, y: fromY, vx: 0, vy: 0, life: 0.15, t: 0, r: 6, color: '#fff' });
+    sfx('shoot');
   }
 
   // Walk a dummy toward a ground position, stopping if a comrade blocks the way.
@@ -310,7 +383,7 @@
     if (left < 2) return false;
     for (var j = 0; j < S.units.length; j++) {
       var o = S.units[j];
-      if (o === u || o.dead || o.side !== u.side) continue;
+      if (o === u || o.dead || o.rag || o.side !== u.side) continue;
       var gap = (o.x - u.x) * dir;
       if (gap > 0 && gap < 58 && Math.abs(o.y - u.y) < 26) return false;
     }
@@ -318,6 +391,12 @@
     u.x += dir * mv;
     u.walkPhase += mv / (STRIDE * u.scale);
     u.facing = dir;
+    // feet scuff the bodies they walk over
+    for (var c = 0; c < S.units.length; c++) {
+      var b = S.units[c];
+      if (!b.dead || !b.rag || Math.abs(b.rag.hipX() - u.x) > 60) continue;
+      b.rag.nudge(u.x + dir * 12, GROUND, 22 * u.scale, dir * 140, -90);
+    }
     if (u.clip !== 'attack' && u.clip !== 'attack2' && u.clip !== 'shoot' && u.clip !== 'hit') setClip(u, 'walk');
     return true;
   }
@@ -336,8 +415,13 @@
 
       if (u.dead) {
         u.deathT += dt;
-        if (u.deathT > 4.2) u.gone = true;
         continue;
+      }
+      if (u.rag) continue;           // knocked down: the ragdoll owns this dummy
+      if (u.kbv) {
+        u.x += u.kbv * dt;
+        u.kbv *= Math.pow(0.002, dt);
+        if (Math.abs(u.kbv) < 4) u.kbv = 0;
       }
       if (u.walkPhase == null) u.walkPhase = Math.random();
 
@@ -428,10 +512,10 @@
     // ground. The one that is busy fighting keeps its footing, the other gives way.
     for (i = 0; i < S.units.length; i++) {
       u = S.units[i];
-      if (u.dead) continue;
+      if (u.dead || u.rag) continue;
       for (var k = i + 1; k < S.units.length; k++) {
         var v = S.units[k];
-        if (v.dead || v.side !== u.side) continue;
+        if (v.dead || v.rag || v.side !== u.side) continue;
         var gapNeeded = 42 * (u.def.scale + v.def.scale) * 0.5 + 12;
         var dx = v.x - u.x;
         if (Math.abs(dx) >= gapNeeded || Math.abs(v.y - u.y) > 24) continue;
@@ -450,7 +534,54 @@
     }
     for (i = 0; i < S.units.length; i++) {
       u = S.units[i];
-      u.x = clamp(u.x, 60, WORLD_W - 60);
+      if (!u.rag) u.x = clamp(u.x, 60, WORLD_W - 60);
+    }
+    // bodies fade out and leave the field; until now they piled up forever
+    if (S.units.some(function (o) { return o.dead && o.deathT > 6; })) {
+      S.units = S.units.filter(function (o) { return !(o.dead && o.deathT > 6); });
+    }
+  }
+
+  // Steps every ragdoll, lets fast bodies bowl over the dummies they fly into,
+  // and stands knocked-down dummies back up once they settle.
+  function updateRagdolls(dt) {
+    for (var i = 0; i < S.units.length; i++) {
+      var u = S.units[i], rag = u.rag;
+      if (!rag) continue;
+      rag.update(dt);
+      u.x = clamp(rag.hipX(), 20, WORLD_W - 20);
+
+      if (rag.bowl > 0 && S.state === 'play') {
+        var v = rag.velocity();
+        if (Math.abs(v.x) > 520 && rag.p[0].y > GROUND - 140) {
+          for (var j = 0; j < S.units.length; j++) {
+            var o = S.units[j];
+            if (o === u || o.dead || o.rag || o.side !== u.side || o.key === 'giant') continue;
+            if (Math.abs(o.x - u.x) > 26 * o.scale + 14) continue;
+            var d = v.x > 0 ? 1 : -1;
+            hitUnit(o, 6, { side: u.side === 'player' ? 'enemy' : 'player' }, { vx: v.x * 0.6, vy: -320, spin: d * 4, down: 1 });
+            rag.push(-v.x * 0.25, 0, 0);
+            rag.bowl--;
+            break;
+          }
+        }
+      }
+
+      if (u.dead) continue;
+      u.downT += dt;
+      if (rag.pull) {
+        u.riseT += dt;
+        if (u.riseT > 0.35) {
+          u.rag = null;
+          u.facing = rag.facing;
+          setClip(u, 'idle');
+          u.stun = 0.15;
+        }
+      } else if ((u.downT > 0.9 && (rag.asleep || rag.still > 0.25)) || u.downT > 2.5) {
+        u.x = clamp(u.x, 60, WORLD_W - 60);
+        rag.standUp(u.x, clipPose('idle', 0));
+        u.riseT = 0;
+      }
     }
   }
 
@@ -484,6 +615,7 @@
       if (u.x >= bx) {
         S.gold += u.carry;
         floatText(u.x, GROUND - 120, '+' + u.carry, '#FFD23F');
+        sfx('coin');
         u.carry = 0;
         u.state = 'toMine';
         setClip(u, 'idle');
@@ -543,6 +675,8 @@
       });
       S.fx.push({ kind: 'boom', x: x, y: Math.min(y, GROUND - 20), life: 0.35, t: 0, r: p.aoe });
       shake(5);
+      sfx('boom');
+      pushBodies(x, p.aoe, 380, 420);
     } else {
       S.units.forEach(function (u) {
         if (u.dead || u.side === p.side) return;
@@ -551,7 +685,16 @@
     }
 
     if (victims.length) {
-      victims.forEach(function (u) { hitUnit(u, p.dmg, { side: p.side }); });
+      victims.forEach(function (u) {
+        var kick;
+        if (p.aoe) {
+          var dx = u.x - x, d = (dx || p.vx) >= 0 ? 1 : -1;
+          kick = { vx: d * Math.max(160, 560 - Math.abs(dx) * 3), vy: -600, spin: d * 5, down: 1 };
+        } else {
+          kick = { vx: (p.vx >= 0 ? 1 : -1) * 260, vy: -120 };
+        }
+        hitUnit(u, p.dmg, { side: p.side }, kick);
+      });
     } else {
       var statue = p.side === 'player' ? S.eStatue : S.pStatue;
       if (Math.abs(statue.x - x) < 60) {
@@ -602,6 +745,25 @@
     if (!n) showHint('Mended your statue');
   }
 
+  // Dummy Blast: the ragdoll showcase. Everything near the blast goes flying, even giants.
+  function blastAt(wx) {
+    var n = 0;
+    S.units.forEach(function (u) {
+      if (u.dead || u.side !== 'enemy') return;
+      var dx = u.x - wx;
+      if (Math.abs(dx) > SPELLS.blast.r) return;
+      var d = dx >= 0 ? 1 : -1, k = 1 - Math.abs(dx) / SPELLS.blast.r * 0.5;
+      hitUnit(u, 34, { side: 'player', x: wx }, { vx: d * 620 * k, vy: -900 * k, spin: d * 7, down: 2 });
+      n++;
+    });
+    pushBodies(wx, SPELLS.blast.r, 600, 900);
+    S.fx.push({ kind: 'boom', x: wx, y: GROUND - 30, life: 0.5, t: 0, r: SPELLS.blast.r });
+    puff(wx, GROUND, 16, '#ffcf8a');
+    shake(12);
+    sfx('boom');
+    showHint(n ? 'BOOM! ' + n + ' ' + (n === 1 ? 'dummy' : 'dummies') + ' airborne' : 'Boom (nothing in range)');
+  }
+
   function castSpell(kind, wx) {
     var sp = SPELLS[kind];
     if (!sp || S.state !== 'play') return false;
@@ -609,8 +771,10 @@
     if (S.mana < sp.cost) { showHint('Not enough mana for ' + sp.name); return false; }
     S.mana -= sp.cost;
     S.spells[kind].cd = sp.cd;
+    sfx('spell');
     if (kind === 'volley') volley(wx);
     else if (kind === 'freeze') freezeAt(wx);
+    else if (kind === 'blast') blastAt(wx);
     else mendAt(wx);
     return true;
   }
@@ -618,7 +782,7 @@
   function armSpell(kind) {
     if (S.state !== 'play') return;
     S.arming = S.arming === kind ? null : kind;
-    if (S.arming) showHint('Click the field to cast ' + SPELLS[kind].name);
+    if (S.arming) showHint('Tap the field to cast ' + SPELLS[kind].name);
   }
 
   /* --------------------------------------------------------------- stances */
@@ -689,7 +853,7 @@
           for (var r = 0; r < S.units.length; r++) {
             var v = S.units[r];
             if (v.dead || v.side !== 'enemy') continue;
-            if (Math.abs(v.x - f.x) < 34) { hitUnit(v, f.dmg, { side: 'player' }); spark(v.x, GROUND - 60, '#e0f2ff'); }
+            if (Math.abs(v.x - f.x) < 34) { hitUnit(v, f.dmg, { side: 'player' }, { vx: rnd(-60, 60), vy: 160 }); spark(v.x, GROUND - 60, '#e0f2ff'); }
           }
           puff(f.x, GROUND, 3, '#ffe9b0');
           S.fx.splice(i, 1);
@@ -706,6 +870,12 @@
   function shake(n) { shakeAmt = Math.min(14, shakeAmt + n); }
 
   function updateCamera(dt) {
+    if (S.state === 'win' || S.state === 'lose') {
+      var st = S.state === 'win' ? S.eStatue : S.pStatue;
+      var fx = st.rag ? st.rag.hipX() : st.x;
+      S.cam = approach(S.cam, clamp(fx - VW / 2, 0, WORLD_W - VW), dt * 0.4);
+      return;
+    }
     var mine = S.units.filter(function (u) { return u.side === 'player' && !u.dead; });
     var target;
     if (mine.length) {
@@ -824,6 +994,8 @@
     ctx.restore();
   }
 
+  function statuePose(side) { return { lean: side === 'player' ? 0.04 : -0.04, armR: 0.26, armL: -0.22, head: 0 }; }
+
   function drawStatue(statue, side, headImg) {
     var team = side === 'player' ? S.player : S.enemy;
     var x = statue.x - S.cam;
@@ -846,11 +1018,12 @@
       weapon: null, metal: '#c3ccd6', wood: '#8f7d68',
       headImg: null, alpha: 1
     };
-    var pose = { lean: side === 'player' ? 0.04 : -0.04, armR: 0.26, armL: -0.22, head: 0 };
-    drawDummy(ctx, cfg, pose);
+    var pose = statuePose(side);
+    if (statue.rag) drawRagdoll(ctx, statue.rag, cfg, S.cam);
+    else drawDummy(ctx, cfg, pose);
 
     // cracks
-    if (dmg > 0.25) {
+    if (dmg > 0.25 && !statue.rag) {
       ctx.save();
       ctx.strokeStyle = 'rgba(40,44,52,0.55)';
       ctx.lineWidth = 3;
@@ -885,13 +1058,10 @@
 
   function drawUnit(u) {
     var team = u.side === 'player' ? S.player : S.enemy;
-    var pose = clipPose(u.clip, u.clipT);
+    var pose = poseOf(u);
+    var rag = u.rag;
 
-    if (u.clip === 'walk') {
-      pose = clipPose('walk', (u.walkPhase % 1) * CLIPS.walk.dur);
-    }
-
-    if (u.sel) {
+    if (u.sel && !rag) {
       ctx.save();
       ctx.strokeStyle = '#FFD23F';
       ctx.lineWidth = 3;
@@ -903,12 +1073,14 @@
       ctx.restore();
     }
 
-    // shadow
+    // shadow (a flying body's shadow shrinks with height)
+    var fade = u.dead ? 1 - clamp((u.deathT - 4.6) / 1.4, 0, 1) : 1;
+    var sh = rag ? clamp(1 - (GROUND - rag.p[0].y - 20 * u.scale) / 400, 0.3, 1) : 1;
     ctx.save();
-    ctx.globalAlpha = 0.22;
+    ctx.globalAlpha = 0.22 * fade * sh;
     ctx.fillStyle = '#000';
     ctx.beginPath();
-    ctx.ellipse(u.x - S.cam, GROUND + 2, 22 * u.scale, 6 * u.scale, 0, 0, Math.PI * 2);
+    ctx.ellipse((rag ? rag.hipX() : u.x) - S.cam, GROUND + 2, (rag ? 34 : 22) * u.scale * sh, 6 * u.scale, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
@@ -921,9 +1093,9 @@
       shield: u.def.weapon === 'spear' ? (u.side === 'player' ? '#dbeafe' : '#fde2e2') : null,
       headImg: u.side === 'enemy' ? S.enemyHead : null,
       metal: team.metal, wood: '#8b5a2b',
-      alpha: u.dead ? Math.max(0, 1 - Math.max(0, u.deathT - 2.6) / 1.6) : 1
+      alpha: fade
     };
-    if (u.dead) pose = clipPose(u.deathT < CLIPS.fall.dur ? 'fall' : 'dead', u.clipT);
+    if (rag) { drawRagdoll(ctx, rag, cfg, S.cam); return; }
     drawDummy(ctx, cfg, pose);
 
     if (u.slow > 0 && !u.dead) {
@@ -1080,7 +1252,7 @@
       var apx = view.ox + (S.pointer.x - S.cam) * view.scale;
       var apy = view.oy + S.pointer.y * view.scale;
       ctx.save();
-      ctx.strokeStyle = S.arming === 'freeze' ? 'rgba(150,225,255,0.9)' : S.arming === 'mend' ? 'rgba(140,240,150,0.9)' : 'rgba(255,210,63,0.9)';
+      ctx.strokeStyle = S.arming === 'freeze' ? 'rgba(150,225,255,0.9)' : S.arming === 'mend' ? 'rgba(140,240,150,0.9)' : S.arming === 'blast' ? 'rgba(255,130,50,0.95)' : 'rgba(255,210,63,0.9)';
       ctx.setLineDash([8, 8]);
       ctx.lineWidth = 2.5;
       ctx.beginPath();
@@ -1328,7 +1500,7 @@
   function unitAt(wx) {
     var best = null, bd = 1e9;
     S.units.forEach(function (u) {
-      if (u.dead || u.side !== 'player') return;
+      if (u.dead || u.rag || u.side !== 'player' || u.key === 'miner') return;
       var d = Math.abs(u.x - wx);
       if (d < 34 * u.scale * 1.7 && d < bd) { bd = d; best = u; }
     });
@@ -1399,7 +1571,8 @@
     S.marquee = null;
     S.arming = null;
     S.mana = 40;
-    S.spells = { volley: { cd: 0 }, freeze: { cd: 0 }, mend: { cd: 0 } };
+    S.endT = 0;
+    S.spells = { volley: { cd: 0 }, freeze: { cd: 0 }, mend: { cd: 0 }, blast: { cd: 0 } };
     S.upg = { mine: 0, blades: 0, armor: 0 };
     S.auto = {};
     qsign = '';
@@ -1419,19 +1592,49 @@
     document.body.classList.add('playing');
   }
 
+  // The statue topples as a giant stone ragdoll and the losing army is flung
+  // into the air; the result card waits until the show is over.
   function endBattle(win) {
     if (S.state !== 'play') return;
     S.state = win ? 'win' : 'lose';
     if (win) S.cleared[S.level] = true;
+    S.arming = null;
+    S.marquee = null;
+    el.dock.classList.remove('show');
+    if (el.shop) el.shop.style.display = 'none';
+
+    var side = win ? 'enemy' : 'player';
+    var st = win ? S.eStatue : S.pStatue;
+    var away = win ? 1 : -1;
+    st.hp = 0;
+    st.rag = Ragdoll.fromPose(st.x, GROUND, 1.9, win ? -1 : 1, statuePose(side));
+    st.rag.groundY = GROUND + 4;
+    st.rag.minX = 10;
+    st.rag.maxX = WORLD_W - 10;
+    // the statue tips back toward the attackers, so the fall stays on screen
+    st.rag.push(-away * 260, -360, -away * 2.4);
+    S.fx.push({ kind: 'boom', x: st.x, y: GROUND - 120, life: 0.6, t: 0, r: 220 });
+    puff(st.x, GROUND, 24, '#c9ced6');
+    S.units.forEach(function (u) {
+      if (u.dead || u.side !== side) return;
+      var d = (u.x - st.x) * away >= 0 ? 1 : -1;
+      killUnit(u, { vx: away * rnd(200, 520) + d * 80, vy: rnd(-900, -500), spin: rnd(-8, 8) });
+    });
+    shake(14);
+    sfx('boom');
+    S.endT = 1.8;
+  }
+
+  function showOver() {
+    var win = S.state === 'win';
     el.oT.textContent = win ? 'VICTORY!' : 'DEFEAT';
     el.oS.innerHTML = win
       ? 'The ' + LEVELS[S.level].name + ' dummy is rubble. Your horde grows.'
       : 'Your statue is scrap. Build more diggers, then more swords, and try again.';
     el.oNext.style.display = win && S.level < LEVELS.length - 1 ? '' : 'none';
-    el.dock.classList.remove('show');
-    if (el.shop) el.shop.style.display = 'none';
     el.over.style.display = '';
     renderNations();
+    sfx(win ? 'win' : 'lose');
   }
 
   function renderNations() {
@@ -1450,7 +1653,13 @@
   }
 
   /* --------------------------------------------------------------- input */
+  // Held arrow/A/D keys scroll smoothly; the old handler moved 13px per key repeat.
+  var PAN_KEYS = { a: -1, ArrowLeft: -1, d: 1, ArrowRight: 1 };
+  var keys = {};
+
   function bindInput() {
+    window.addEventListener('keyup', function (e) { delete keys[e.key]; });
+    window.addEventListener('blur', function () { keys = {}; });
     el.play.addEventListener('click', function () { startBattle(S.level); });
     el.oMenu.addEventListener('click', function () {
       S.state = 'menu';
@@ -1465,13 +1674,13 @@
         var k = UNIT_ORDER[parseInt(e.key, 10) - 1];
         if (k) queueUnit(k);
       }
-      if (e.key === 'a' || e.key === 'ArrowLeft') { S.cam -= 260 * 0.05; S.camManual = 3; }
-      if (e.key === 'd' || e.key === 'ArrowRight') { S.cam += 260 * 0.05; S.camManual = 3; }
+      if (PAN_KEYS[e.key]) keys[e.key] = true;
       var stKey = { z: 'attack', x: 'defend', c: 'garrison', v: 'retreat', b: 'stop' }[e.key];
       if (stKey) setStance(stKey);
       if (e.key === 'q') armSpell('volley');
       if (e.key === 'w') armSpell('freeze');
       if (e.key === 'e') armSpell('mend');
+      if (e.key === 'r') armSpell('blast');
       if (e.key === 'g') toggleShop();
       if (e.key === 'Escape') {
         S.arming = null;
@@ -1488,6 +1697,18 @@
       var p = screenToWorld(e.clientX, e.clientY);
       S.pointer = { x: p.x, y: p.y };
       if (S.state !== 'play') return;
+      // Touch has no right button: tap a dummy to (de)select it, drag to scroll,
+      // tap the ground to send the selected dummies there.
+      if (e.pointerType === 'touch') {
+        if (S.arming) {
+          if (castSpell(S.arming, p.x)) S.arming = null;
+          return;
+        }
+        if (!S.touchHelp) { S.touchHelp = true; showHint('Tap dummies to pick them, tap the ground to send them, drag to scroll'); }
+        ptr = { mode: 'pan', cx: e.clientX, cy: e.clientY, moved: false, wx: p.x, add: false, button: 0, touch: true, unit: unitAt(p.x) };
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
       if (e.button === 2) {
         ptr = { mode: 'pan', cx: e.clientX, cy: e.clientY, moved: false, wx: p.x, add: false, button: 2 };
         canvas.setPointerCapture(e.pointerId);
@@ -1527,6 +1748,14 @@
 
     canvas.addEventListener('pointerup', function () {
       if (!ptr) return;
+      if (ptr.touch) {
+        if (!ptr.moved) {
+          if (ptr.unit) toggleSel(ptr.unit);
+          else if (S.sel.length) issueOrder(ptr.wx);
+        }
+        ptr = null;
+        return;
+      }
       if (ptr.mode === 'sel') {
         if (ptr.moved && S.marquee) selectBox(S.marquee, ptr.add);
         else if (!ptr.add) setSel([]);
@@ -1557,18 +1786,42 @@
     view.oy = (h - VH * scale) / 2;
   }
 
+  // Re-fit, then draw once: a resized canvas is blank until the next frame,
+  // and the loop may be frozen.
+  function refit() {
+    resize();
+    if (S.pStatue || S.state === 'menu') render();
+  }
+
+  // Stop the clock in place while the player is away; any return carries on.
+  var frozen = false;
+  function freeze() { frozen = true; keys = {}; }
+  function thaw() {
+    if (document.hidden) return;
+    if (frozen) { frozen = false; last = 0; }
+  }
+
   /* ------------------------------------------------------------------ loop */
-  var last = 0, acc = 0;
+  var last = 0;
   function frame(now) {
-    var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
-    last = now;
-    tick(dt);
-    render();
     requestAnimationFrame(frame);
+    if (frozen) { last = 0; return; }
+    var dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+    last = now;
+    // a slow frame is split into small steps so fast bodies do not tunnel
+    while (dt > 0) {
+      var h = Math.min(dt, 1 / 30);
+      tick(h);
+      dt -= h;
+    }
+    render();
   }
 
   function tick(dt) {
     if (S.state !== 'play' && S.state !== 'win' && S.state !== 'lose') return;
+    var pan = 0;
+    for (var pk in keys) pan += PAN_KEYS[pk] || 0;
+    if (pan && S.state === 'play') { S.cam += clamp(pan, -1, 1) * 900 * dt; S.camManual = 3; }
     if (S.state === 'play') {
       S.t += dt;
       S.mana = Math.min(MANA_MAX, S.mana + MANA_REGEN * dt);
@@ -1580,8 +1833,14 @@
       updateAI(dt);
       updateUnits(dt);
       updateShots(dt);
-      if (S.sel.length) S.sel = S.sel.filter(function (u) { return !u.dead; });
+      if (S.sel.length) { S.sel = S.sel.filter(function (u) { return !u.dead; }); syncSel(); }
+    } else if (S.endT > 0) {
+      S.endT -= dt;
+      if (S.endT <= 0) showOver();
     }
+    updateRagdolls(dt);
+    var stones = [S.pStatue, S.eStatue];
+    for (var si = 0; si < 2; si++) if (stones[si] && stones[si].rag) stones[si].rag.update(dt);
     updateFx(dt);
     updateCamera(dt);
     shakeAmt *= Math.pow(0.001, dt);
@@ -1599,7 +1858,8 @@
     cast: castSpell,
     order: issueOrder,
     selectAll: function () { setSel(S.units.filter(function (u) { return !u.dead && u.side === 'player' && u.key !== 'miner'; })); },
-    upgrade: buyUpgrade
+    upgrade: buyUpgrade,
+    end: endBattle
   };
 
   /* ------------------------------------------------------------------ boot */
@@ -1641,7 +1901,17 @@
       bindInput();
       if (el.shopClose) el.shopClose.addEventListener('click', function () { el.shop.style.display = 'none'; });
       resize();
-      window.addEventListener('resize', resize);
+      window.addEventListener('resize', refit);
+      window.addEventListener('orientationchange', function () { setTimeout(refit, 120); });
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', refit);
+      document.addEventListener('visibilitychange', function () { if (document.hidden) freeze(); else thaw(); });
+      window.addEventListener('blur', freeze);
+      window.addEventListener('pagehide', freeze);
+      document.addEventListener('freeze', freeze);
+      window.addEventListener('focus', thaw);
+      window.addEventListener('pageshow', thaw);
+      document.addEventListener('pointerdown', thaw, true);
+      document.addEventListener('keydown', thaw, true);
       requestAnimationFrame(frame);
     }).catch(function (err) {
       el.nations.innerHTML = '<p style="color:#b91c1c">' + err.message + '</p>';

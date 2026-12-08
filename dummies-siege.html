@@ -8,7 +8,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap');
 html,body{margin:0;height:100%;background:#0d1a2b;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:"Fredoka",system-ui,sans-serif;color:#3b2a14}
 #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
-#stage{position:relative;width:100%;height:100%;overflow:hidden}
+#stage{position:relative;width:100%;height:100%;overflow:hidden;font-size:clamp(8px,min(1.17vw,2.3vh),18px)}
 canvas{width:100%;height:100%;display:block}
 
 /* ---------- HUD ---------- */
@@ -28,6 +28,7 @@ canvas{width:100%;height:100%;display:block}
 
 #hint{position:absolute;left:50%;top:5.4em;transform:translateX(-50%);color:#fff;background:rgba(20,16,8,.7);padding:.35em 1em;border-radius:1em;font-size:.95em;opacity:0;transition:opacity .4s}
 #hint.show{opacity:1}
+#mute{position:absolute;left:.9em;top:6.4em;pointer-events:auto;width:2.4em;height:2.4em;border-radius:50%;border:.15em solid rgba(255,210,63,.55);background:rgba(24,18,10,.72);color:#ffe9b0;font-size:1em;cursor:pointer;padding:0}
 
 /* ---------- build bar ---------- */
 #dock{position:absolute;left:50%;bottom:.5em;transform:translateX(-50%);display:none;flex-direction:column;gap:.35em;align-items:center;pointer-events:none;max-width:96vw}
@@ -35,7 +36,7 @@ canvas{width:100%;height:100%;display:block}
 #bar{display:flex;gap:.45em;pointer-events:auto;padding:.35em .45em;background:rgba(24,18,10,.6);border-radius:1em;border:.15em solid rgba(255,210,63,.35)}
 
 /* ---------- command dock: stance lines, spells, queue ---------- */
-#cmd{display:flex;gap:.3em;pointer-events:auto;background:rgba(24,18,10,.66);border:.15em solid rgba(255,210,63,.35);border-radius:.9em;padding:.3em .4em;align-items:stretch;flex-wrap:wrap;justify-content:center}
+#cmd{display:flex;gap:.3em;pointer-events:auto;background:rgba(24,18,10,.66);border:.15em solid rgba(255,210,63,.35);border-radius:.9em;padding:.3em .4em;align-items:stretch;flex-wrap:nowrap;justify-content:center}
 .cbtn{position:relative;width:3.4em;height:3em;border-radius:.7em;border:.15em solid #3b2a14;background:linear-gradient(#f7e2a8,#e2bd6a);font:inherit;color:#3b2a14;cursor:pointer;padding:.1em 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.05em;overflow:hidden}
 .cbtn:hover{filter:brightness(1.07)}
 .cbtn .ci{font-size:1.2em;line-height:1}
@@ -99,7 +100,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
 .btn:focus-visible,.u:focus-visible,.nat:focus-visible{outline:.2em solid #FFD23F;outline-offset:.15em}
 #rot{display:none;position:fixed;inset:0;background:#0d1a2b;color:#fff;align-items:center;justify-content:center;text-align:center;font-size:20px;padding:30px;z-index:9}
 @media (orientation:portrait) and (pointer:coarse){#rot{display:flex}}
-@media (max-width:760px){#bar{gap:.3em}.u{width:4.9em;height:6em}.u .ic{font-size:1.5em}.u .nm{font-size:.66em}econ{font-size:.9em}.cbtn{width:3.1em;height:2.7em}}
+@media (max-width:760px){#bar{gap:.3em}.u{width:4.9em;height:6em}.u .ic{font-size:1.5em}.u .nm{font-size:.66em}#econ{font-size:.9em}.cbtn{width:3.1em;height:2.7em}#cmd{gap:.2em}}
 </style>
 </head>
 <body>
@@ -114,6 +115,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       <div class="sbar e"><div class="lab"><span id="eHpT">100%</span><span>Enemy nation</span></div><div class="track"><div class="fill" id="eHp"></div></div></div>
     </div>
     <div id="hint"></div>
+    <button id="mute" aria-label="Sound on/off">🔊</button>
   </div>
 
   <div id="dock">
@@ -127,6 +129,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     <p class="sub">Mine gold, build an army of floppy dummies, and <b>smash the enemy nation's dummy statue</b>.<br>Pick your enemy below.</p>
     <div class="nations" id="nations"></div>
     <button class="btn" id="play">INVADE!</button>
+    <p id="credit" style="display:block !important;visibility:visible !important;opacity:1 !important;margin:.8em 0 0 !important;font-size:.85em !important;color:#6b5636 !important">Created by: DoonDookStudio · <span id="ver">v0.2.0</span></p>
   </div></div>
 
   <div id="shop" class="ov" style="display:none"><div class="card">
@@ -147,6 +150,8 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
 
 <script>
 /* ==================== rig.js ==================== */
+/* Dummy rig — composes the paper-doll parts from assets/parts into an animated figure.
+   Parts ship as white silhouette masks, so every unit type is tinted at load time. */
 (function (global) {
   'use strict';
 
@@ -175,6 +180,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
 
   var tintCache = new Map();
 
+  // Recolour a white mask while keeping its baked shading (shoes, folds).
   function tint(name, color) {
     var key = name + '|' + color;
     var hit = tintCache.get(key);
@@ -194,6 +200,37 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     return c;
   }
 
+  // Width of each part in rig units, so a baked shadow has the same softness on every part.
+  var RIG_W = { body: 74, short: 34, head: 70, face: 30, hair0: 90, hair1: 90, arml: 22, armr: 22, legl: 24, legr: 24, sleeve: 26 };
+  var bakeCache = new Map();
+
+  // A part with its drop shadow baked in. Live shadowBlur on every part cost ~10ms a
+  // frame in a full battle; a pre-shadowed canvas costs one plain drawImage.
+  function baked(name, color) {
+    // nation heads arrive as the image itself rather than a part name
+    var key = (typeof name === 'string' ? name : name.src) + '|' + (color || '');
+    var hit = bakeCache.get(key);
+    if (hit) return hit;
+    var src = typeof name !== 'string' ? name : color ? tint(name, color) : ART[name];
+    if (!src) return null;
+    var k = src.width / (RIG_W[name] || 124.6);
+    var blur = 6 * k, off = 2.5 * k;
+    var pad = Math.ceil(blur * 1.6 + off);
+    var c = document.createElement('canvas');
+    c.width = src.width + pad * 2;
+    c.height = src.height + pad * 2;
+    var g = c.getContext('2d');
+    g.shadowColor = 'rgba(16,20,32,0.30)';
+    g.shadowBlur = blur;
+    g.shadowOffsetY = off;
+    g.drawImage(src, pad, pad);
+    c.padX = pad / src.width;
+    c.padY = pad / src.height;
+    bakeCache.set(key, c);
+    return c;
+  }
+
+  // Rig proportions in "rig units" (origin at the hip centre, +y down).
   var RIG = {
     hipY: 2,
     legPivotX: 9, legPivotY: 2, legLen: 54, legW: 24,
@@ -204,38 +241,38 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     faceY: -64, faceW: 30, faceH: 25,
     hairY: -80, hairSize: 90,
     shoulderX: 23, shoulderY: -34, armLen: 56, armW: 22,
-    meter: 162
+    meter: 162 // feet to crown, used to normalise on-screen height
   };
 
-  function drawPart(ctx, img, x, y, w, h, rot, alpha) {
+  // img is a baked part; (x, y, w, h) is the part's own box, the shadow margin is extra.
+  function blit(ctx, img, x0, y0, w, h) {
+    ctx.drawImage(img, x0 - w * img.padX, y0 - h * img.padY, w * (1 + 2 * img.padX), h * (1 + 2 * img.padY));
+  }
+
+  function drawPart(ctx, img, x, y, w, h, rot) {
     if (!img) return;
     ctx.save();
     ctx.translate(x, y);
     if (rot) ctx.rotate(rot);
-    if (alpha != null) ctx.globalAlpha *= alpha;
-    ctx.shadowColor = 'rgba(16,20,32,0.30)';
-    ctx.shadowBlur = 6;
-    ctx.shadowOffsetY = 2;
-    ctx.drawImage(img, -w / 2, -h / 2, w, h);
+    blit(ctx, img, -w / 2, -h / 2, w, h);
     ctx.restore();
   }
 
+  // Limbs hang from their pivot. A positive angle swings the limb toward the way the
+  // dummy faces (that is how every clip is authored), so the canvas turn is -rot.
   function drawLimb(ctx, img, x, y, w, h, rot) {
     if (!img) return;
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(rot);
-    ctx.shadowColor = 'rgba(16,20,32,0.30)';
-    ctx.shadowBlur = 6;
-    ctx.shadowOffsetY = 2;
-    ctx.drawImage(img, -w / 2, 0, w, h);
+    if (rot) ctx.rotate(-rot);
+    blit(ctx, img, -w / 2, 0, w, h);
     ctx.restore();
   }
 
-  function handPos(pose, side) {
-    var rot = side === 'L' ? pose.armL : pose.armR;
+  function handPos(pose, side, along) {
+    var rot = (side === 'L' ? pose.armL : pose.armR) || 0;
     var sx = side === 'L' ? -RIG.shoulderX : RIG.shoulderX;
-    var len = RIG.armLen * 0.92;
+    var len = RIG.armLen * (along || 0.92);
     return {
       x: sx + Math.sin(rot) * len,
       y: RIG.shoulderY + Math.cos(rot) * len
@@ -245,13 +282,22 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   function drawWeapon(ctx, kind, pose, cfg, alpha) {
     if (!kind) return;
     var hand = handPos(pose, 'R');
-    var swing = pose.weaponSwing || 0;
-    var metal = cfg.metal || '#e5e9ef';
-    var wood = cfg.wood || '#8b5a2b';
     ctx.save();
     ctx.globalAlpha *= (alpha == null ? 1 : alpha);
     ctx.translate(hand.x, hand.y);
-    ctx.rotate(pose.armR + swing);
+    ctx.rotate(-((pose.armR || 0) + (pose.weaponSwing || 0)));
+    drawWeaponShape(ctx, kind, cfg, pose, pose.armR || 0);
+    ctx.restore();
+  }
+
+  // Weapon in grip space: origin at the hand, +y runs out along the arm. `upright`
+  // is the arm angle that bows and staffs cancel so they stay standing in the hand.
+  function drawWeaponShape(ctx, kind, cfg, pose, upright) {
+    var metal = cfg.metal || '#e5e9ef';
+    var wood = cfg.wood || '#8b5a2b';
+    // Local +y points away from the shoulder, so every weapon is built from the
+    // grip outwards. (Drawing them on -y made the sword stick up behind the
+    // dummy's head, which is why a swing read as a wave instead of a chop.)
     if (kind === 'sword') {
       ctx.fillStyle = wood;
       ctx.fillRect(-3, -14, 6, 20);
@@ -273,7 +319,8 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       ctx.moveTo(0, 90); ctx.lineTo(7, 66); ctx.lineTo(0, 58); ctx.lineTo(-7, 66);
       ctx.closePath(); ctx.fill();
     } else if (kind === 'bow') {
-      ctx.rotate(-pose.armR);
+      // keep the bow standing upright in the hand instead of spinning with the arm
+      ctx.rotate(upright);
       ctx.translate(4, -2);
       ctx.strokeStyle = wood;
       ctx.lineWidth = 5;
@@ -296,7 +343,8 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
         ctx.beginPath(); ctx.moveTo(46, 0); ctx.lineTo(38, -4); ctx.lineTo(38, 4); ctx.closePath(); ctx.fill();
       }
     } else if (kind === 'staff') {
-      ctx.rotate(-pose.armR * 0.8);
+      // a staff is carried upright; only the tip leans with the cast
+      ctx.rotate(upright * 0.8);
       ctx.fillStyle = wood;
       ctx.fillRect(-2.5, -34, 5, 78);
       var glow = 6 + (pose.glow || 0) * 8;
@@ -326,27 +374,6 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       ctx.moveTo(-20, 22); ctx.lineTo(14, 16); ctx.lineTo(20, 30); ctx.lineTo(-14, 40);
       ctx.closePath(); ctx.fill(); ctx.stroke();
     }
-    ctx.restore();
-  }
-
-  function drawPart(ctx, img, x, y, w, h, rot, alpha) {
-    if (!img) return;
-    ctx.save();
-    ctx.translate(x, y);
-    if (rot) ctx.rotate(rot);
-    if (alpha != null) ctx.globalAlpha *= alpha;
-    ctx.shadowColor = 'rgba(16,20,32,0.30)';
-    ctx.shadowBlur = 6;
-    ctx.shadowOffsetY = 2;
-    ctx.drawImage(img, -w / 2, -h / 2, w, h);
-    ctx.restore();
-  }
-
-  function handPos(pose, side) {
-    var rot = side === 'L' ? pose.armL : pose.armR;
-    var sx = side === 'L' ? -RIG.shoulderX : RIG.shoulderX;
-    var len = RIG.armLen * 0.92;
-    return { x: sx + Math.sin(rot) * len, y: RIG.shoulderY + Math.cos(rot) * len };
   }
 
   /* cfg: {x, y, scale, facing, team, teamDark, skin, hair, hairStyle, headImg, weapon, metal, wood, shield, alpha}
@@ -357,17 +384,12 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     var alpha = cfg.alpha == null ? 1 : cfg.alpha;
     var team = cfg.team || '#2F6BFF';
     var teamDark = cfg.teamDark || '#1e44b0';
-    var skin = cfg.skin || '#FFD9A8';
-    var hair = cfg.hair || '#3b2a14';
-
-    var legL = tint('legl', teamDark);
-    var legR = tint('legr', teamDark);
-    var armL = tint('arml', team);
-    var armR = tint('armr', team);
-    var body = tint('body', team);
-    var headC = tint('head', skin);
-    var shortC = tint('short', teamDark);
-    var hairC = tint(cfg.hairStyle ? 'hair1' : 'hair0', hair);
+    var legL = baked('legl', teamDark);
+    var legR = baked('legr', teamDark);
+    var armL = baked('arml', team);
+    var armR = baked('armr', team);
+    var body = baked('body', team);
+    var shortC = baked('short', teamDark);
 
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -384,22 +406,13 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     drawLimb(ctx, legL, -RIG.legPivotX, RIG.legPivotY, RIG.legW, RIG.legLen, pose.legL || 0);
     drawLimb(ctx, armL, -RIG.shoulderX, RIG.shoulderY, RIG.armW, RIG.armLen, pose.armL || 0);
 
-    // The shield rides on the off hand
+    // The shield rides on the off hand, so it stays put while the spear arm works.
     if (cfg.shield) {
-      var larm = pose.armL || 0;
-      var lh = {
-        x: -RIG.shoulderX + Math.sin(larm) * RIG.armLen * 0.62,
-        y: RIG.shoulderY + Math.cos(larm) * RIG.armLen * 0.62
-      };
+      var lh = handPos(pose, 'L', 0.62);
       ctx.save();
       ctx.translate(lh.x, lh.y);
-      ctx.rotate(pose.armL || 0);
-      ctx.fillStyle = cfg.shield;
-      ctx.strokeStyle = 'rgba(0,0,0,0.28)';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.ellipse(0, 10, 15, 21, 0, 0, Math.PI * 2);
-      ctx.fill(); ctx.stroke();
+      ctx.rotate(-(pose.armL || 0));
+      drawShield(ctx, cfg.shield);
       ctx.restore();
     }
 
@@ -414,27 +427,15 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     ctx.save();
     ctx.translate(0, RIG.headY);
     ctx.rotate(pose.head || 0);
-    if (cfg.headImg) {
-      drawPart(ctx, cfg.headImg, 0, 0, RIG.headSize * 1.78, RIG.headSize * 1.78);
-    } else {
-      drawPart(ctx, headC, 0, 0, RIG.headSize, RIG.headSize);
-      drawPart(ctx, ART.face, 0, RIG.faceY - RIG.headY + 2, RIG.faceW, RIG.faceH);
-      drawPart(ctx, hairC, 0, RIG.hairY - RIG.headY + 2, RIG.hairSize, RIG.hairSize);
-    }
-    if (cfg.helm) {
-      ctx.fillStyle = cfg.helm;
-      ctx.beginPath();
-      ctx.ellipse(0, -RIG.headSize * 0.26, RIG.headSize * 0.44, RIG.headSize * 0.3, 0, Math.PI, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(-2, -RIG.headSize * 0.3, 4, RIG.headSize * 0.2);
-    }
+    drawHead(ctx, cfg);
     ctx.restore();
     ctx.restore();
 
     // Front limbs
     drawLimb(ctx, legR, RIG.legPivotX, RIG.legPivotY, RIG.legW, RIG.legLen, pose.legR || 0);
 
-    // Swing arc
+    // Swing arc: a brief white streak that traces the weapon arm so a hit reads
+    // even when a whole battle is on screen.
     if (pose.trail > 0.02 && (cfg.weapon === 'sword' || cfg.weapon === 'club' || cfg.weapon === 'pick')) {
       ctx.save();
       ctx.translate(RIG.shoulderX, RIG.shoulderY);
@@ -443,17 +444,106 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       ctx.lineWidth = 14;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(0, 0, RIG.armLen * 1.15, pose.armR - 1.4, pose.armR);
+      // the streak covers the stretch of arc the arm just came through
+      var a = Math.PI / 2 - pose.armR;
+      ctx.arc(0, 0, RIG.armLen * 1.15, a, a + 1.4);
       ctx.stroke();
       ctx.restore();
     }
 
-    drawWeapon(ctx, cfg.weapon, pose, cfg, alpha);
+    drawWeapon(ctx, cfg.weapon, pose, cfg);
     drawLimb(ctx, armR, RIG.shoulderX, RIG.shoulderY, RIG.armW, RIG.armLen, pose.armR || 0);
 
     ctx.restore();
   }
 
+  function drawShield(ctx, color) {
+    ctx.fillStyle = color;
+    ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 15, 21, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+  }
+
+  // Head parts around the head centre (rig point (0, headY)).
+  function drawHead(ctx, cfg) {
+    if (cfg.headImg) {
+      drawPart(ctx, baked(cfg.headImg), 0, 0, RIG.headSize * 1.78, RIG.headSize * 1.78);
+    } else {
+      drawPart(ctx, baked('head', cfg.skin || '#FFD9A8'), 0, 0, RIG.headSize, RIG.headSize);
+      drawPart(ctx, baked('face'), 0, RIG.faceY - RIG.headY + 2, RIG.faceW, RIG.faceH);
+      drawPart(ctx, baked(cfg.hairStyle ? 'hair1' : 'hair0', cfg.hair || '#3b2a14'), 0, RIG.hairY - RIG.headY + 2, RIG.hairSize, RIG.hairSize);
+    }
+    if (cfg.helm) {
+      ctx.fillStyle = cfg.helm;
+      ctx.beginPath();
+      ctx.ellipse(0, -RIG.headSize * 0.26, RIG.headSize * 0.44, RIG.headSize * 0.3, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(-2, -RIG.headSize * 0.3, 4, RIG.headSize * 0.2);
+    }
+  }
+
+  // Draws a Ragdoll (js/ragdoll.js) with the same parts. Every piece is placed from
+  // two simulated points; camX shifts world x to the screen.
+  function drawRagdoll(ctx, rag, cfg, camX) {
+    var P = rag.p, s = rag.scale, f = rag.facing;
+    var team = cfg.team || '#2F6BFF';
+    var teamDark = cfg.teamDark || '#1e44b0';
+
+    function frame(x, y, ang) {
+      ctx.translate(x - camX, y);
+      ctx.rotate(ang);
+      ctx.scale(s * f, s);
+    }
+    function limb(img, from, to, w, h) {
+      ctx.save();
+      frame(from.x, from.y, Math.atan2(-(to.x - from.x), to.y - from.y));
+      drawLimb(ctx, img, 0, 0, w, h, 0);
+      ctx.restore();
+    }
+    function along(from, to, k) {
+      return { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
+    }
+
+    var J = rag.joints();
+    ctx.save();
+    ctx.globalAlpha = cfg.alpha == null ? 1 : cfg.alpha;
+
+    limb(baked('legl', teamDark), J.legL, P[5], RIG.legW, RIG.legLen);
+    limb(baked('arml', team), J.shL, P[3], RIG.armW, RIG.armLen);
+    if (cfg.shield) {
+      var sh = along(J.shL, P[3], 0.62);
+      ctx.save();
+      frame(sh.x, sh.y, Math.atan2(-(P[3].x - J.shL.x), P[3].y - J.shL.y));
+      drawShield(ctx, cfg.shield);
+      ctx.restore();
+    }
+
+    ctx.save();
+    frame(P[0].x, P[0].y, J.torso);
+    drawPart(ctx, baked('body', team), 0, RIG.bodyY, RIG.bodyW, RIG.bodyH);
+    drawPart(ctx, baked('short', teamDark), 0, RIG.shortY, RIG.shortW, RIG.shortH);
+    ctx.restore();
+
+    ctx.save();
+    frame(P[2].x, P[2].y, Math.atan2(P[2].x - P[1].x, -(P[2].y - P[1].y)));
+    drawHead(ctx, cfg);
+    ctx.restore();
+
+    limb(baked('legr', teamDark), J.legR, P[6], RIG.legW, RIG.legLen);
+    if (cfg.weapon) {
+      var gp = along(J.shR, P[4], 0.92);
+      ctx.save();
+      frame(gp.x, gp.y, Math.atan2(-(P[4].x - J.shR.x), P[4].y - J.shR.y));
+      drawWeaponShape(ctx, cfg.weapon, cfg, {}, 0);
+      ctx.restore();
+    }
+    limb(baked('armr', team), J.shR, P[4], RIG.armW, RIG.armLen);
+    ctx.restore();
+  }
+
+  global.drawRagdoll = drawRagdoll;
   global.RIG = RIG;
   global.ART = ART;
   global.loadArt = loadArt;
@@ -461,7 +551,365 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   global.drawDummy = drawDummy;
 })(window);
 
+</script>
+<script>
+/* ==================== ragdoll.js ==================== */
+/* Ragdoll: a small Verlet body for the dummy rig, used for deaths, knockdowns and
+   the statue collapse. Seven points carry the whole figure:
+     0 hip, 1 neck, 2 head centre, 3 left hand, 4 right hand, 5 left foot, 6 right foot.
+   Shoulders and leg pivots are not simulated; they ride the hip->neck torso frame,
+   and each hand/foot is held at arm/leg length from its joint. drawRagdoll in
+   rig.js puts the same paper-doll parts on these points. */
+(function (global) {
+  'use strict';
+
+  var STEP = 1 / 120;
+  var GRAVITY = 2300;          // world px/s^2: dummies are light and floaty, but not moon-light
+  var AIR = 0.995;             // per-step velocity kept in the air
+  var FRICTION = 0.55;         // share of sliding speed kept per grounded step
+  var BOUNCE = 0.28;
+
+  // Contact radius per point, in rig units.
+  var RADIUS = [20, 16, 30, 7, 7, 8, 8];
+
+  function rot(ang, x, y) {
+    var c = Math.cos(ang), s = Math.sin(ang);
+    return { x: x * c - y * s, y: x * s + y * c };
+  }
+
+  function Ragdoll(scale, facing, groundY) {
+    this.scale = scale;
+    this.facing = facing;
+    this.groundY = groundY;
+    this.p = [];
+    this.acc = 0;
+    this.still = 0;            // seconds spent nearly motionless
+    this.asleep = false;
+    this.pull = null;          // {targets, k} while standing back up
+    this.dTorso = -RIG_REF().shoulderY * scale;
+    this.dHead = (RIG_REF().shoulderY - RIG_REF().headY) * scale;
+    this.armLen = RIG_REF().armLen * 0.92 * scale;
+    this.legLen = RIG_REF().legLen * scale;
+    for (var i = 0; i < 7; i++) this.p.push({ x: 0, y: 0, ox: 0, oy: 0, r: RADIUS[i] * scale });
+  }
+
+  function RIG_REF() { return global.RIG; }
+
+  // World positions of every point for a standing rig pose at foot position (x, groundY).
+  Ragdoll.posePoints = function (x, groundY, scale, facing, pose) {
+    var R = RIG_REF();
+    pose = pose || {};
+    var f = facing, s = scale;
+    var ox = x + (pose.sway || 0) * s * f;
+    var oy = groundY - (R.legLen + R.legPivotY) * s + (pose.bob || 0) * s;
+    var lean = pose.lean || 0;
+    // torso points lean about the body centre, like drawDummy
+    function torso(lx, ly) {
+      var q = rot(lean, lx, ly - R.bodyY);
+      return { x: ox + q.x * s * f, y: oy + (q.y + R.bodyY) * s };
+    }
+    // limbs hang from fixed pivots; drawDummy does not lean them with the torso
+    function hang(jx, jy, ang, len) {
+      return { x: ox + (jx + Math.sin(ang) * len) * s * f, y: oy + (jy + Math.cos(ang) * len) * s };
+    }
+    return [
+      { x: ox, y: oy },
+      torso(0, R.shoulderY),
+      torso(0, R.headY),
+      hang(-R.shoulderX, R.shoulderY, pose.armL || 0, R.armLen * 0.92),
+      hang(R.shoulderX, R.shoulderY, pose.armR || 0, R.armLen * 0.92),
+      hang(-R.legPivotX, R.legPivotY, pose.legL || 0, R.legLen),
+      hang(R.legPivotX, R.legPivotY, pose.legR || 0, R.legLen)
+    ];
+  };
+
+  Ragdoll.fromPose = function (x, groundY, scale, facing, pose) {
+    var rag = new Ragdoll(scale, facing, groundY);
+    var pts = Ragdoll.posePoints(x, groundY, scale, facing, pose);
+    for (var i = 0; i < 7; i++) {
+      rag.p[i].x = rag.p[i].ox = pts[i].x;
+      rag.p[i].y = rag.p[i].oy = pts[i].y;
+    }
+    return rag;
+  };
+
+  var proto = Ragdoll.prototype;
+
+  // Add velocity (px/s) to every point. `spin` (rad/s) tumbles the body about the hip.
+  proto.push = function (vx, vy, spin) {
+    var h = STEP, hip = this.p[0];
+    for (var i = 0; i < 7; i++) {
+      var q = this.p[i];
+      var tx = 0, ty = 0;
+      if (spin) { tx = -(q.y - hip.y) * spin; ty = (q.x - hip.x) * spin; }
+      // the upper body takes a little more of the hit, so dummies fold over
+      var k = i === 2 || i === 1 ? 1.15 : i >= 5 ? 0.85 : 1;
+      q.ox -= (vx * k + tx) * h;
+      q.oy -= (vy * k + ty) * h;
+    }
+    this.wake();
+  };
+
+  // Shove only the points within r of (x, y): a passing foot nudging a corpse.
+  proto.nudge = function (x, y, r, vx, vy) {
+    var hit = false;
+    for (var i = 0; i < 7; i++) {
+      var q = this.p[i];
+      var dx = q.x - x, dy = q.y - y;
+      if (dx * dx + dy * dy > r * r) continue;
+      q.ox -= vx * STEP;
+      q.oy -= vy * STEP;
+      hit = true;
+    }
+    if (hit) this.wake();
+    return hit;
+  };
+
+  proto.wake = function () { this.asleep = false; this.still = 0; };
+
+  proto.velocity = function () {
+    var hip = this.p[0];
+    return { x: (hip.x - hip.ox) / STEP, y: (hip.y - hip.oy) / STEP };
+  };
+
+  proto.joints = function () {
+    var R = RIG_REF(), s = this.scale, f = this.facing;
+    var hip = this.p[0], neck = this.p[1];
+    var ang = Math.atan2(neck.x - hip.x, -(neck.y - hip.y));
+    function at(lx, ly) {
+      var q = rot(ang, lx * s * f, ly * s);
+      return { x: hip.x + q.x, y: hip.y + q.y };
+    }
+    return {
+      torso: ang,
+      shL: at(-R.shoulderX, R.shoulderY),
+      shR: at(R.shoulderX, R.shoulderY),
+      legL: at(-R.legPivotX, R.legPivotY),
+      legR: at(R.legPivotX, R.legPivotY)
+    };
+  };
+
+  function stick(a, b, len, wa, stiff) {
+    var dx = b.x - a.x, dy = b.y - a.y;
+    var d = Math.sqrt(dx * dx + dy * dy) || 0.001;
+    var diff = (d - len) / d * (stiff == null ? 1 : stiff);
+    var wb = 1 - wa;
+    a.x += dx * diff * wa; a.y += dy * diff * wa;
+    b.x -= dx * diff * wb; b.y -= dy * diff * wb;
+  }
+
+  // Keep a hand or foot at len from a joint that is not itself simulated.
+  function tether(j, q, len) {
+    var dx = q.x - j.x, dy = q.y - j.y;
+    var d = Math.sqrt(dx * dx + dy * dy) || 0.001;
+    q.x = j.x + dx / d * len;
+    q.y = j.y + dy / d * len;
+  }
+
+  proto.solve = function () {
+    var P = this.p;
+    stick(P[0], P[1], this.dTorso, 0.55);
+    stick(P[1], P[2], this.dHead, 0.3);
+    // the soft hip-head link keeps the neck from folding flat
+    stick(P[0], P[2], this.dTorso + this.dHead, 0.5, 0.25);
+    var J = this.joints();
+    tether(J.shL, P[3], this.armLen);
+    tether(J.shR, P[4], this.armLen);
+    tether(J.legL, P[5], this.legLen);
+    tether(J.legR, P[6], this.legLen);
+    var g = this.groundY, lo = this.minX, hi = this.maxX;
+    for (var i = 0; i < 7; i++) {
+      var q = P[i];
+      if (q.y > g - q.r) q.y = g - q.r;
+      // invisible side walls keep thrown bodies on the battlefield
+      if (lo != null && q.x < lo + q.r) q.x = lo + q.r;
+      if (hi != null && q.x > hi - q.r) q.x = hi - q.r;
+    }
+  };
+
+  proto.substep = function () {
+    var P = this.p, h2 = STEP * STEP, g = this.groundY, moved = 0;
+    var pull = this.pull;
+    for (var i = 0; i < 7; i++) {
+      var q = P[i];
+      var vx = (q.x - q.ox) * AIR, vy = (q.y - q.oy) * AIR;
+      var grounded = q.y >= g - q.r - 0.5;
+      if (grounded) {
+        vx *= FRICTION;
+        if (vy > 0) vy = -vy * BOUNCE;
+      }
+      q.ox = q.x; q.oy = q.y;
+      if (pull) {
+        // spring each point to its standing target; gravity is off while rising
+        var t = pull.targets[i];
+        q.x += vx * 0.6 + (t.x - q.x) * pull.k;
+        q.y += vy * 0.6 + (t.y - q.y) * pull.k;
+      } else {
+        q.x += vx;
+        q.y += vy + GRAVITY * h2;
+      }
+      moved += Math.abs(vx) + Math.abs(vy);
+    }
+    if (!pull) for (var it = 0; it < 4; it++) this.solve();
+    return moved;
+  };
+
+  proto.update = function (dt) {
+    if (this.asleep && !this.pull) return;
+    this.acc += dt;
+    var moved = 0, n = 0;
+    while (this.acc >= STEP) {
+      this.acc -= STEP;
+      moved += this.substep();
+      n++;
+    }
+    if (n && !this.pull) {
+      // ~0.6 px/step summed over 7 points reads as "lying still"
+      if (moved / n < 0.6) this.still += dt; else this.still = 0;
+      if (this.still > 0.8) this.asleep = true;
+    }
+  };
+
+  // Begin springing back to a standing pose at foot x.
+  proto.standUp = function (x, pose) {
+    this.pull = { targets: Ragdoll.posePoints(x, this.groundY, this.scale, this.facing, pose), k: 0.06 };
+    this.wake();
+  };
+
+  proto.hipX = function () { return this.p[0].x; };
+  proto.lowestY = function () {
+    var m = -1e9;
+    for (var i = 0; i < 7; i++) m = Math.max(m, this.p[i].y + this.p[i].r);
+    return m;
+  };
+
+  global.Ragdoll = Ragdoll;
+})(window);
+
+</script>
+<script>
+/* ==================== sfx.js ==================== */
+/* Synthesised sound effects (no audio files). One AudioContext, unlocked from the
+   first tap/click/key, silenced while the page is hidden. */
+(function (global) {
+  'use strict';
+
+  var ac = null, master = null, noiseBuf = null;
+  var muted = false;
+  var lastAt = {};
+  try { muted = localStorage.getItem('dw_mute') === '1'; } catch (e) { /* storage blocked */ }
+
+  function ensure() {
+    if (ac) return ac;
+    var AC = global.AudioContext || global.webkitAudioContext;
+    if (!AC) return null;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* not supported */ }
+    ac = new AC();
+    master = ac.createGain();
+    master.gain.value = muted ? 0 : 0.55;
+    master.connect(ac.destination);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.6, ac.sampleRate);
+    var d = noiseBuf.getChannelData(0);
+    for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return ac;
+  }
+
+  function resume() {
+    if (document.hidden) return;
+    if (!ensure()) return;
+    if (ac.state !== 'running') ac.resume().catch(function () {});
+    master.gain.value = muted ? 0 : 0.55;
+  }
+
+  // iOS only starts audio from the end of a gesture; Android is fine on the down.
+  ['touchend', 'click', 'keydown'].forEach(function (ev) {
+    document.addEventListener(ev, resume, true);
+  });
+  ['touchstart', 'pointerdown'].forEach(function (ev) {
+    document.addEventListener(ev, function () { if (ac) resume(); }, true);
+  });
+  function hush() {
+    if (!ac) return;
+    master.gain.value = 0;
+    ac.suspend().catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) hush(); else resume(); });
+  global.addEventListener('pagehide', hush);
+  global.addEventListener('blur', hush);
+  global.addEventListener('focus', resume);
+
+  function ready(name, gap) {
+    if (muted || !ac || ac.state !== 'running') return false;
+    var now = ac.currentTime;
+    if (lastAt[name] && now - lastAt[name] < gap) return false;
+    lastAt[name] = now;
+    return true;
+  }
+
+  function env(g, t, a, peak, dur) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  }
+
+  function tone(type, f0, f1, dur, vol, at) {
+    var t = ac.currentTime + (at || 0);
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    env(g, t, 0.005, vol, dur);
+    o.connect(g); g.connect(master);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+
+  function noise(freq, q, dur, vol, at) {
+    var t = ac.currentTime + (at || 0);
+    var s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noiseBuf;
+    f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+    env(g, t, 0.004, vol, dur);
+    s.connect(f); f.connect(g); g.connect(master);
+    s.start(t, Math.random() * 0.3); s.stop(t + dur + 0.02);
+  }
+
+  var SOUNDS = {
+    hit: function () { noise(900 + Math.random() * 500, 1.2, 0.09, 0.35); tone('triangle', 220, 120, 0.08, 0.18); },
+    thud: function () { tone('sine', 140, 50, 0.16, 0.5); noise(300, 0.8, 0.12, 0.25); },
+    boing: function () { var b = 180 + Math.random() * 60; tone('sine', b, b * 3.2, 0.22, 0.28); },
+    boom: function () { tone('sine', 110, 32, 0.5, 0.7); noise(220, 0.6, 0.45, 0.5); },
+    shoot: function () { noise(2400, 3, 0.07, 0.15); },
+    coin: function () { tone('square', 990, 990, 0.06, 0.08); tone('square', 1320, 1320, 0.12, 0.08, 0.06); },
+    spawn: function () { tone('triangle', 330, 660, 0.12, 0.15); },
+    spell: function () { tone('sawtooth', 300, 1200, 0.3, 0.12); noise(3000, 2, 0.3, 0.12); },
+    win: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone('triangle', f, f, 0.22, 0.25, i * 0.13); }); },
+    lose: function () { [392, 330, 262, 196].forEach(function (f, i) { tone('triangle', f, f * 0.98, 0.3, 0.25, i * 0.18); }); }
+  };
+  // the minimum gap between two plays of one sound, so a big brawl is not a wall of noise
+  var GAP = { hit: 0.05, thud: 0.07, boing: 0.06, boom: 0.12, shoot: 0.08, coin: 0.12, spawn: 0.1, spell: 0.1, win: 1, lose: 1 };
+
+  global.SFX = {
+    play: function (name) {
+      if (!ready(name, GAP[name] || 0.05)) return;
+      SOUNDS[name]();
+    },
+    isMuted: function () { return muted; },
+    toggle: function () {
+      muted = !muted;
+      try { localStorage.setItem('dw_mute', muted ? '1' : '0'); } catch (e) { /* storage blocked */ }
+      if (master) master.gain.value = muted ? 0 : 0.55;
+      resume();
+      return muted;
+    }
+  };
+})(window);
+
+</script>
+<script>
 /* ==================== clips.js ==================== */
+/* Animation clips. Durations come from the extracted Unity clip timings (60 fps):
+   idle 2.667s, walk 1.667s, run 2.0s, attack 1.333s, mine 2.333s, hit 0.533s, fall 1.5s.
+   Each pose(t) returns a rig pose for phase t in [0,1). */
 (function (global) {
   'use strict';
 
@@ -505,6 +953,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       }
     },
 
+    // A committed swing: rear back, snap through with a trail, then recover.
     attack: {
       dur: 1.333,
       hitAt: 0.42,
@@ -518,6 +967,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
           sway = -7 * k;
           bob = -2 * k;
         } else if (t < strike) {
+          // overhead chop: the arm travels from up-behind to forward-down
           var k2 = (t - wind) / (strike - wind);
           arm = -2.5 + 3.65 * k2;
           lean = -0.18 + 0.46 * k2;
@@ -565,6 +1015,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       }
     },
 
+    // Archer cycle: draw the string, hold, loose.
     shoot: {
       dur: 2.2,
       hitAt: 0.62,
@@ -574,6 +1025,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
         else if (t < 0.62) pull = 1;
         else pull = Math.max(0, 1 - (t - 0.62) / 0.18);
         var release = t > 0.62 ? Math.sin(Math.min(1, (t - 0.62) / 0.2) * Math.PI) * 0.35 : 0;
+        // Bow arm reaches forward, draw hand pulls back toward the face.
         return {
           bob: 0,
           lean: -0.04 - pull * 0.05,
@@ -587,6 +1039,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       }
     },
 
+    // Miner swing: raise, chop, reset.
     mine: {
       dur: 2.333,
       hitAt: 0.55,
@@ -659,7 +1112,11 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   global.clipPose = clipPose;
 })(window);
 
+</script>
+<script>
 /* ==================== units.js ==================== */
+/* Unit roster: Stick War-style roles rebuilt with the dummy art.
+   Attack timings follow the extracted clips (spec/animation-spec.md). */
 (function (global) {
   'use strict';
 
@@ -714,7 +1171,10 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   global.TEAMS = TEAMS;
 })(window);
 
+</script>
+<script>
 /* ==================== game.js ==================== */
+/* Battle logic: economy, army, combat, AI, camera and rendering. */
 (function () {
   'use strict';
 
@@ -722,10 +1182,10 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   var WORLD_W = 2600;
   var MINE_X = 120, PLAYER_X = 300, ENEMY_X = 2330;
   var POP_CAP = 20;
-  var SPEED = 2.2;
-  var DEPOSIT = 18;
+  var SPEED = 2.2;           // units cross the field at a playable pace
+  var DEPOSIT = 18;          // gold per miner trip
   var TRAIN = { miner: 1.7, sword: 1.9, archer: 2.2, spear: 2.6, mage: 3.4, giant: 4.5 };
-  var STRIDE = 104;
+  var STRIDE = 104;          // world px covered by one full walk cycle at scale 1
   var ICON = { miner: '⛏️', sword: '⚔️', archer: '🏹', spear: '🛡️', mage: '🔮', giant: '🪵' };
 
   var MANA_MAX = 100;
@@ -733,7 +1193,8 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   var SPELLS = {
     volley: { name: 'Arrow Volley', cost: 45, cd: 13, icon: '🏹', r: 130, tip: 'Rain arrows on a spot' },
     freeze: { name: 'Cold Snap', cost: 35, cd: 16, icon: '❄️', r: 170, tip: 'Freeze enemies in an area' },
-    mend: { name: 'Mend', cost: 40, cd: 18, icon: '✚', r: 190, tip: 'Heal your army, repair your statue' }
+    mend: { name: 'Mend', cost: 40, cd: 18, icon: '✚', r: 190, tip: 'Heal your army, repair your statue' },
+    blast: { name: 'Dummy Blast', cost: 50, cd: 20, icon: '💥', r: 150, tip: 'Blow enemies sky-high' }
   };
   var STANCES = [
     { key: 'attack', name: 'ATTACK', icon: '⚔️', tip: 'March on the enemy statue (Z)' },
@@ -747,6 +1208,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     { key: 'blades', name: 'Honed Blades', tip: '+12% damage from every dummy', cost: [200, 350, 550] },
     { key: 'armor', name: 'Dummy Armor', tip: '-8% damage taken', cost: [200, 350, 550] }
   ];
+  // where a defensive stance parks the army
   var LINE_DEFEND = PLAYER_X + 470;
   var LINE_GARRISON = PLAYER_X - 44;
 
@@ -773,7 +1235,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     drag: null, hintT: 0,
     stance: 'attack', sel: [], marquee: null, pointer: null, arming: null,
     mana: 40,
-    spells: { volley: { cd: 0 }, freeze: { cd: 0 }, mend: { cd: 0 } },
+    spells: { volley: { cd: 0 }, freeze: { cd: 0 }, mend: { cd: 0 }, blast: { cd: 0 } },
     upg: { mine: 0, blades: 0, armor: 0 },
     auto: {}
   };
@@ -781,11 +1243,14 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   var canvas, ctx, dpr = 1, view = { scale: 1, ox: 0, oy: 0 };
   var el = {};
 
-  /* utils */
+  /* ---------------------------------------------------------------- utils */
   function rnd(a, b) { return a + Math.random() * (b - a); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function approach(v, target, dt) { return v + (target - v) * Math.min(1, dt * 10); }
+  function sfx(name) { if (window.SFX) SFX.play(name); }
 
+  // Walk outward from the gate until there is a clear patch of ground, so a new
+  // dummy never materialises inside its neighbour (and never gets shoved backwards).
   function freeSpawnX(side, baseX, dir) {
     for (var i = 0; i < 16; i++) {
       var cand = baseX + dir * i * 26;
@@ -817,12 +1282,14 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       clip: 'walk', clipT: rnd(0, 0.6), hitDone: false,
       atkCd: rnd(0.2, 0.7), animT: rnd(0, 1), walkPhase: Math.random(), stun: 0,
       mineT: 0, carry: 0, dead: false, deathT: 0,
-      flash: 0, dustT: 0, order: Math.random(), cmd: null, slow: 0, sel: false
+      flash: 0, dustT: 0, order: Math.random(),
+      cmd: null, slow: 0, sel: false
     };
     if (key === 'miner' && side === 'player') u.state = 'toMine';
     if (key === 'miner' && side === 'enemy') u.state = 'march';
     S.units.push(u);
     if (!silent) puff(x, GROUND, 8, side === 'player' ? '#cfe6ff' : '#ffd3cf');
+    if (!silent && side === 'player') sfx('spawn');
     return u;
   }
 
@@ -851,7 +1318,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     S.fx.push({ kind: 'text', x: x, y: y, vy: -46, life: 0.85, t: 0, text: text, color: color || '#ffe9b0' });
   }
 
-  /* economy */
+  /* -------------------------------------------------------------- economy */
   function spend(n) {
     if (S.gold < n) return false;
     S.gold -= n;
@@ -885,6 +1352,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     syncQueueStrip();
   }
 
+  // Right-click a unit button: keep training it while there is gold and room.
   function autoTrain() {
     for (var i = 0; i < UNIT_ORDER.length; i++) {
       var k = UNIT_ORDER[i];
@@ -899,9 +1367,10 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     return S.queue.filter(function (q) { return q.key === key; }).length;
   }
 
-  /* units */
+  /* ---------------------------------------------------------------- units */
   function clipDur(name) { return (CLIPS[name] || CLIPS.idle).dur; }
 
+  // Upgrades are battle-only modifiers, applied when damage is dealt or taken.
   function dmgOf(u) { return u.dmg * (1 + (u.side === 'player' ? 0.12 * S.upg.blades : 0)); }
   function armorOf(u) { return Math.min(0.6, (u.def.armor || 0) + (u.side === 'player' ? 0.08 * S.upg.armor : 0)); }
   function spd(u) { return u.speed * (u.slow > 0 ? 0.45 : 1); }
@@ -937,6 +1406,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     if (!target) return;
     if (target.dead || target.hp <= 0) { u.target = null; return; }
     var dist = Math.abs(target.x - u.x);
+    // Statues are wide, so their attack range is measured from the statue's rim.
     var reach = target.def ? def.range * 1.35 + 26 : 340;
 
     if (def.ranged) {
@@ -945,6 +1415,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     }
     if (dist > reach) return;
 
+    // Statues are plain hp boxes: no rig, no hit reaction.
     if (!target.def) {
       target.hp -= dmgOf(u);
       spark(target.x, GROUND - 100, '#fff0b8');
@@ -954,21 +1425,74 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     }
 
     var dmg = dmgOf(u);
-    hitUnit(target, dmg, u);
+    var dir = target.x >= u.x ? 1 : -1;
+    hitUnit(target, dmg, u, meleeKick(u, dir));
     if (def.aoe) {
       S.units.forEach(function (o) {
         if (o === target || o.dead || o.side === u.side) return;
-        if (Math.abs(o.x - target.x) <= def.aoe) hitUnit(o, dmg * 0.6, u);
+        var d2 = o.x >= u.x ? 1 : -1;
+        if (Math.abs(o.x - target.x) <= def.aoe) hitUnit(o, dmg * 0.6, u, { vx: 480 * d2, vy: -520, spin: 4 * d2, down: 1 });
       });
       puff(target.x, GROUND, 6, u.side === 'player' ? '#cfe6ff' : '#ffd3cf');
       shake(6);
     }
   }
 
-  function hitUnit(t, raw, from) {
+  // How hard each melee weapon shoves. Giant clubs knock dummies off their feet.
+  function meleeKick(u, dir) {
+    if (u.key === 'giant') return { vx: 640 * dir, vy: -620, spin: 6 * dir, down: 1 };
+    if (u.key === 'spear') return { vx: 320 * dir, vy: -260 };
+    return { vx: 240 * dir, vy: -240 };
+  }
+
+  // The rig pose a unit is showing right now (shared by drawing and ragdoll spawn).
+  function poseOf(u) {
+    if (u.clip === 'walk') return clipPose('walk', (u.walkPhase % 1) * CLIPS.walk.dur);
+    return clipPose(u.clip, u.clipT);
+  }
+
+  function makeRag(u) {
+    var rag = Ragdoll.fromPose(u.x, GROUND, u.scale, u.facing, poseOf(u));
+    rag.groundY = GROUND + 6;
+    rag.minX = 10;
+    rag.maxX = WORLD_W - 10;
+    return rag;
+  }
+
+  // Knock a living dummy flat. It lies there until updateRagdolls stands it up.
+  function knock(u, kick) {
+    if (!u.rag) u.rag = makeRag(u);
+    u.rag.pull = null;
+    u.rag.push(kick.vx, kick.vy, kick.spin || 0);
+    u.downT = 0;
+    u.kbv = 0;
+    u.hitDone = true;
+    sfx('boing');
+  }
+
+  function hitUnit(t, raw, from, kick) {
     if (t.dead) return;
     t.hp -= raw * (1 - armorOf(t));
     t.flash = 0.16;
+    sfx('hit');
+    var dir = from && from.x != null ? (t.x >= from.x ? 1 : -1) : -t.facing;
+    if (t.hp <= 0) {
+      spark(t.x, GROUND - 70 * t.scale, from && from.side === 'player' ? '#ffe9b0' : '#ff9c8f');
+      killUnit(t, kick || { vx: 220 * dir, vy: -260 });
+      return;
+    }
+    if (kick) {
+      if (kick.down && (t.key !== 'giant' || kick.down === 2)) knock(t, kick);
+      else if (t.rag) t.rag.push(kick.vx * 0.5, kick.vy * 0.5, 0);
+      else t.kbv = (t.kbv || 0) + kick.vx * 0.35 / t.scale;
+    }
+    if (t.rag) {
+      spark(t.rag.p[1].x, t.rag.p[1].y, from && from.side === 'player' ? '#ffe9b0' : '#ff9c8f');
+      return;
+    }
+    // A flinch must not cancel a swing that is already in the air: otherwise the
+    // dummy that gets tapped first can never finish an attack, and every 1v1 turns
+    // into a coin flip decided by who was hit 0.2s earlier.
     var swinging = t.clip === 'attack' || t.clip === 'attack2' || t.clip === 'shoot';
     if (!swinging && t.state !== 'mining' && t.hp > 0) {
       setClip(t, 'hit');
@@ -977,16 +1501,35 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       t.stun = Math.min(t.stun, 0.05);
     }
     spark(t.x, GROUND - 70 * t.scale, from && from.side === 'player' ? '#ffe9b0' : '#ff9c8f');
-    if (t.hp <= 0) killUnit(t);
   }
 
-  function killUnit(t) {
+  // Death hands the body to the ragdoll: a killing blow always sends it flying a bit.
+  function killUnit(t, kick) {
+    kick = kick || { vx: 220 * -t.facing, vy: -260 };
+    var dir = kick.vx >= 0 ? 1 : -1;
     t.dead = true;
     t.hp = 0;
     t.state = 'dead';
-    setClip(t, 'fall');
+    t.cmd = null;
     t.deathT = 0;
+    if (!t.rag) t.rag = makeRag(t);
+    t.rag.pull = null;
+    t.rag.push(kick.vx * 1.2, Math.max(-1150, kick.vy * 1.2 - 100), (kick.spin || 0) + dir * 3);
+    t.rag.bowl = 2;
     puff(t.x, GROUND, 10, '#d8d0be');
+    sfx('thud');
+  }
+
+  // Shove every lying body near x (corpses and knocked-down dummies alike).
+  function pushBodies(x, r, power, lift) {
+    S.units.forEach(function (u) {
+      if (!u.rag) return;
+      var dx = u.rag.hipX() - x;
+      if (Math.abs(dx) > r) return;
+      var k = 1 - Math.abs(dx) / r * 0.6;
+      var d = dx >= 0 ? 1 : -1;
+      u.rag.push(d * power * k, -lift * k, d * 4 * k);
+    });
   }
 
   function launchShot(u, target) {
@@ -1006,15 +1549,17 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       dmg: dmgOf(u), aoe: u.def.aoe || 0, life: 3.5, t: 0, spin: 0
     });
     if (u.key === 'archer') S.fx.push({ kind: 'dust', x: fromX, y: fromY, vx: 0, vy: 0, life: 0.15, t: 0, r: 6, color: '#fff' });
+    sfx('shoot');
   }
 
+  // Walk a dummy toward a ground position, stopping if a comrade blocks the way.
   function walkTo(u, tx, dt) {
     var dir = tx > u.x ? 1 : -1;
     var left = Math.abs(tx - u.x);
     if (left < 2) return false;
     for (var j = 0; j < S.units.length; j++) {
       var o = S.units[j];
-      if (o === u || o.dead || o.side !== u.side) continue;
+      if (o === u || o.dead || o.rag || o.side !== u.side) continue;
       var gap = (o.x - u.x) * dir;
       if (gap > 0 && gap < 58 && Math.abs(o.y - u.y) < 26) return false;
     }
@@ -1022,11 +1567,17 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     u.x += dir * mv;
     u.walkPhase += mv / (STRIDE * u.scale);
     u.facing = dir;
+    // feet scuff the bodies they walk over
+    for (var c = 0; c < S.units.length; c++) {
+      var b = S.units[c];
+      if (!b.dead || !b.rag || Math.abs(b.rag.hipX() - u.x) > 60) continue;
+      b.rag.nudge(u.x + dir * 12, GROUND, 22 * u.scale, dir * 140, -90);
+    }
     if (u.clip !== 'attack' && u.clip !== 'attack2' && u.clip !== 'shoot' && u.clip !== 'hit') setClip(u, 'walk');
     return true;
   }
 
-  /* update */
+  /* ---------------------------------------------------------------- update */
   function updateUnits(dt) {
     var i, u;
 
@@ -1040,8 +1591,13 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
 
       if (u.dead) {
         u.deathT += dt;
-        if (u.deathT > 4.2) u.gone = true;
         continue;
+      }
+      if (u.rag) continue;           // knocked down: the ragdoll owns this dummy
+      if (u.kbv) {
+        u.x += u.kbv * dt;
+        u.kbv *= Math.pow(0.002, dt);
+        if (Math.abs(u.kbv) < 4) u.kbv = 0;
       }
       if (u.walkPhase == null) u.walkPhase = Math.random();
 
@@ -1058,6 +1614,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       var foe = nearestFoe(u);
       var statue = foeStatue(u);
 
+      // A direct order from the player outranks the army stance until it is done.
       if (u.cmd) {
         if (u.cmd.type === 'attack') {
           if (!u.cmd.target || u.cmd.target.dead || u.cmd.target.hp <= 0) u.cmd = null;
@@ -1066,6 +1623,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
           if (Math.abs(u.x - u.cmd.x) < 14) u.cmd = null;
           else {
             walkTo(u, u.cmd.x, dt);
+            // still loose a shot at anything that steps into range on the way
             if (u.atkCd <= 0 && u.stun <= 0 && foe && Math.abs(foe.x - u.x) <= u.def.range + 12) {
               u.facing = foe.x > u.x ? 1 : -1;
               u.target = foe;
@@ -1076,6 +1634,8 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
         }
       }
 
+      // How far a dummy will leave its post to chase. Attack roams the map;
+      // the defensive stances only step out to meet what comes near them.
       var leash = u.side === 'player'
         ? (S.stance === 'attack' ? 1e9
           : S.stance === 'defend' ? 430
@@ -1086,6 +1646,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       var target = chasing ? foe : null;
 
       if (!target && u.side === 'player' && S.stance !== 'attack') {
+        // Hold the line: walk to the stance's post, then stand there.
         var holdX = S.stance === 'defend' ? LINE_DEFEND
           : S.stance === 'garrison' ? LINE_GARRISON
             : S.stance === 'retreat' ? PLAYER_X + 24
@@ -1096,11 +1657,20 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       }
       if (!target) target = statue;
 
+      // A statue is a wide object: the army forms a line at its base. Units stop
+      // walking 122px out, but everything within 320px is close enough to swing,
+      // otherwise only the front dummy could ever damage it.
       var stopReach = target === statue ? Math.max(122, u.def.range) : u.def.range + 20;
       var hitReach = target === statue ? Math.max(stopReach, 320) : stopReach;
       var dist = Math.abs(target.x - u.x);
       u.facing = target.x > u.x ? 1 : -1;
 
+      // Close in until the standing distance. Swings are allowed inside hitReach
+      // while standing still, or when a comrade blocks the way (that is how the
+      // back ranks reach a statue) — never while the dummy is still walking in.
+      // The two thresholds overlap by 6px on purpose: a gap between "too far to
+      // hit" and "close enough to stop" makes the whole army freeze one pixel
+      // out of reach of whatever is in front of it.
       var stepped = false;
       if (dist > stopReach + 6) {
         stepped = walkTo(u, target.x + (target.x > u.x ? -stopReach : stopReach), dt);
@@ -1114,12 +1684,14 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       }
     }
 
+    // Hard spacing pass: two dummies on one side never share the same patch of
+    // ground. The one that is busy fighting keeps its footing, the other gives way.
     for (i = 0; i < S.units.length; i++) {
       u = S.units[i];
-      if (u.dead) continue;
+      if (u.dead || u.rag) continue;
       for (var k = i + 1; k < S.units.length; k++) {
         var v = S.units[k];
-        if (v.dead || v.side !== u.side) continue;
+        if (v.dead || v.rag || v.side !== u.side) continue;
         var gapNeeded = 42 * (u.def.scale + v.def.scale) * 0.5 + 12;
         var dx = v.x - u.x;
         if (Math.abs(dx) >= gapNeeded || Math.abs(v.y - u.y) > 24) continue;
@@ -1138,7 +1710,54 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     }
     for (i = 0; i < S.units.length; i++) {
       u = S.units[i];
-      u.x = clamp(u.x, 60, WORLD_W - 60);
+      if (!u.rag) u.x = clamp(u.x, 60, WORLD_W - 60);
+    }
+    // bodies fade out and leave the field; until now they piled up forever
+    if (S.units.some(function (o) { return o.dead && o.deathT > 6; })) {
+      S.units = S.units.filter(function (o) { return !(o.dead && o.deathT > 6); });
+    }
+  }
+
+  // Steps every ragdoll, lets fast bodies bowl over the dummies they fly into,
+  // and stands knocked-down dummies back up once they settle.
+  function updateRagdolls(dt) {
+    for (var i = 0; i < S.units.length; i++) {
+      var u = S.units[i], rag = u.rag;
+      if (!rag) continue;
+      rag.update(dt);
+      u.x = clamp(rag.hipX(), 20, WORLD_W - 20);
+
+      if (rag.bowl > 0 && S.state === 'play') {
+        var v = rag.velocity();
+        if (Math.abs(v.x) > 520 && rag.p[0].y > GROUND - 140) {
+          for (var j = 0; j < S.units.length; j++) {
+            var o = S.units[j];
+            if (o === u || o.dead || o.rag || o.side !== u.side || o.key === 'giant') continue;
+            if (Math.abs(o.x - u.x) > 26 * o.scale + 14) continue;
+            var d = v.x > 0 ? 1 : -1;
+            hitUnit(o, 6, { side: u.side === 'player' ? 'enemy' : 'player' }, { vx: v.x * 0.6, vy: -320, spin: d * 4, down: 1 });
+            rag.push(-v.x * 0.25, 0, 0);
+            rag.bowl--;
+            break;
+          }
+        }
+      }
+
+      if (u.dead) continue;
+      u.downT += dt;
+      if (rag.pull) {
+        u.riseT += dt;
+        if (u.riseT > 0.35) {
+          u.rag = null;
+          u.facing = rag.facing;
+          setClip(u, 'idle');
+          u.stun = 0.15;
+        }
+      } else if ((u.downT > 0.9 && (rag.asleep || rag.still > 0.25)) || u.downT > 2.5) {
+        u.x = clamp(u.x, 60, WORLD_W - 60);
+        rag.standUp(u.x, clipPose('idle', 0));
+        u.riseT = 0;
+      }
     }
   }
 
@@ -1172,6 +1791,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       if (u.x >= bx) {
         S.gold += u.carry;
         floatText(u.x, GROUND - 120, '+' + u.carry, '#FFD23F');
+        sfx('coin');
         u.carry = 0;
         u.state = 'toMine';
         setClip(u, 'idle');
@@ -1231,6 +1851,8 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       });
       S.fx.push({ kind: 'boom', x: x, y: Math.min(y, GROUND - 20), life: 0.35, t: 0, r: p.aoe });
       shake(5);
+      sfx('boom');
+      pushBodies(x, p.aoe, 380, 420);
     } else {
       S.units.forEach(function (u) {
         if (u.dead || u.side === p.side) return;
@@ -1239,7 +1861,16 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     }
 
     if (victims.length) {
-      victims.forEach(function (u) { hitUnit(u, p.dmg, { side: p.side }); });
+      victims.forEach(function (u) {
+        var kick;
+        if (p.aoe) {
+          var dx = u.x - x, d = (dx || p.vx) >= 0 ? 1 : -1;
+          kick = { vx: d * Math.max(160, 560 - Math.abs(dx) * 3), vy: -600, spin: d * 5, down: 1 };
+        } else {
+          kick = { vx: (p.vx >= 0 ? 1 : -1) * 260, vy: -120 };
+        }
+        hitUnit(u, p.dmg, { side: p.side }, kick);
+      });
     } else {
       var statue = p.side === 'player' ? S.eStatue : S.pStatue;
       if (Math.abs(statue.x - x) < 60) {
@@ -1252,7 +1883,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     }
   }
 
-  /* spells */
+  /* ---------------------------------------------------------------- spells */
   function volley(wx) {
     for (var i = 0; i < 14; i++) {
       S.fx.push({
@@ -1290,6 +1921,25 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     if (!n) showHint('Mended your statue');
   }
 
+  // Dummy Blast: the ragdoll showcase. Everything near the blast goes flying, even giants.
+  function blastAt(wx) {
+    var n = 0;
+    S.units.forEach(function (u) {
+      if (u.dead || u.side !== 'enemy') return;
+      var dx = u.x - wx;
+      if (Math.abs(dx) > SPELLS.blast.r) return;
+      var d = dx >= 0 ? 1 : -1, k = 1 - Math.abs(dx) / SPELLS.blast.r * 0.5;
+      hitUnit(u, 34, { side: 'player', x: wx }, { vx: d * 620 * k, vy: -900 * k, spin: d * 7, down: 2 });
+      n++;
+    });
+    pushBodies(wx, SPELLS.blast.r, 600, 900);
+    S.fx.push({ kind: 'boom', x: wx, y: GROUND - 30, life: 0.5, t: 0, r: SPELLS.blast.r });
+    puff(wx, GROUND, 16, '#ffcf8a');
+    shake(12);
+    sfx('boom');
+    showHint(n ? 'BOOM! ' + n + ' ' + (n === 1 ? 'dummy' : 'dummies') + ' airborne' : 'Boom (nothing in range)');
+  }
+
   function castSpell(kind, wx) {
     var sp = SPELLS[kind];
     if (!sp || S.state !== 'play') return false;
@@ -1297,8 +1947,10 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     if (S.mana < sp.cost) { showHint('Not enough mana for ' + sp.name); return false; }
     S.mana -= sp.cost;
     S.spells[kind].cd = sp.cd;
+    sfx('spell');
     if (kind === 'volley') volley(wx);
     else if (kind === 'freeze') freezeAt(wx);
+    else if (kind === 'blast') blastAt(wx);
     else mendAt(wx);
     return true;
   }
@@ -1306,22 +1958,25 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   function armSpell(kind) {
     if (S.state !== 'play') return;
     S.arming = S.arming === kind ? null : kind;
-    if (S.arming) showHint('Click the field to cast ' + SPELLS[kind].name);
+    if (S.arming) showHint('Tap the field to cast ' + SPELLS[kind].name);
   }
 
-  /* stances */
+  /* --------------------------------------------------------------- stances */
   function setStance(key) {
     if (S.state !== 'play') return;
     S.stance = key;
+    // A direct order would override the new stance, so clear them.
     S.sel.forEach(function (u) { u.cmd = null; });
     var st = STANCES.filter(function (s) { return s.key === key; })[0];
-    showHint(st.name + ' — ' + st.tip.replace(/\\s*\\(.*\\)$/, ''));
+    showHint(st.name + ' — ' + st.tip.replace(/\s*\(.*\)$/, ''));
   }
 
   function updateAI(dt) {
     if (S.state !== 'play') return;
     S.enemyGold += S.rate * dt;
 
+    // The enemy pays training time too; otherwise it teleports a fresh dummy onto
+    // the front line the moment it can afford one, and the player can never mass.
     if (S.enemyQueue.length) {
       var job = S.enemyQueue[0];
       job.t += dt;
@@ -1332,11 +1987,14 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       return;
     }
 
+    // The enemy never mines, so its income is the difficulty dial. Its army also
+    // grows a little bigger each nation.
     var live = S.units.filter(function (u) { return u.side === 'enemy' && !u.dead; });
     if (live.length >= Math.min(POP_CAP, 8 + S.level)) return;
 
     var options = S.pool.filter(function (k) { return UNITS[k].cost <= S.enemyGold; });
     if (!options.length) return;
+    // build a mixed army: cheaper units more often
     var weights = options.map(function (k) { return 1 / Math.sqrt(UNITS[k].cost / 100); });
     var total = weights.reduce(function (a, b) { return a + b; }, 0);
     var r = Math.random() * total, pick = options[0];
@@ -1365,12 +2023,13 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       var f = S.fx[i];
       f.t += dt;
       if (f.kind === 'rain') {
+        // falling arrow from the volley spell
         f.y += f.vy * dt;
         if (f.y >= GROUND - 6) {
           for (var r = 0; r < S.units.length; r++) {
             var v = S.units[r];
             if (v.dead || v.side !== 'enemy') continue;
-            if (Math.abs(v.x - f.x) < 34) { hitUnit(v, f.dmg, { side: 'player' }); spark(v.x, GROUND - 60, '#e0f2ff'); }
+            if (Math.abs(v.x - f.x) < 34) { hitUnit(v, f.dmg, { side: 'player' }, { vx: rnd(-60, 60), vy: 160 }); spark(v.x, GROUND - 60, '#e0f2ff'); }
           }
           puff(f.x, GROUND, 3, '#ffe9b0');
           S.fx.splice(i, 1);
@@ -1387,6 +2046,12 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   function shake(n) { shakeAmt = Math.min(14, shakeAmt + n); }
 
   function updateCamera(dt) {
+    if (S.state === 'win' || S.state === 'lose') {
+      var st = S.state === 'win' ? S.eStatue : S.pStatue;
+      var fx = st.rag ? st.rag.hipX() : st.x;
+      S.cam = approach(S.cam, clamp(fx - VW / 2, 0, WORLD_W - VW), dt * 0.4);
+      return;
+    }
     var mine = S.units.filter(function (u) { return u.side === 'player' && !u.dead; });
     var target;
     if (mine.length) {
@@ -1406,7 +2071,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     }
   }
 
-  /* rendering */
+  /* -------------------------------------------------------------- rendering */
   function drawSky(lv) {
     var g = ctx.createLinearGradient(0, 0, 0, GROUND);
     g.addColorStop(0, lv.sky[0]);
@@ -1414,6 +2079,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, VW, VH);
 
+    // sun
     var sunX = VW * 0.76, sunY = VH * 0.16;
     var sg = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, 190);
     sg.addColorStop(0, 'rgba(255,247,214,0.85)');
@@ -1425,6 +2091,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   function drawParallax(lv) {
     var off = S.cam;
     ctx.save();
+    // far hills
     ctx.fillStyle = lv.hill;
     ctx.beginPath();
     ctx.moveTo(-200, GROUND);
@@ -1437,6 +2104,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     ctx.lineTo(VW + 400, GROUND);
     ctx.closePath();
     ctx.fill();
+    // near hills
     ctx.fillStyle = lv.hill2;
     ctx.beginPath();
     ctx.moveTo(-200, GROUND);
@@ -1459,9 +2127,11 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     ctx.fillStyle = g;
     ctx.fillRect(0, GROUND - 10, VW, VH - GROUND + 10);
 
+    // grass lip
     ctx.fillStyle = 'rgba(255,255,255,0.16)';
     ctx.fillRect(0, GROUND - 10, VW, 6);
 
+    // stones / texture
     ctx.fillStyle = 'rgba(0,0,0,0.07)';
     var start = Math.floor(S.cam / 90) * 90;
     for (var x = start; x < S.cam + VW + 90; x += 90) {
@@ -1476,6 +2146,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     var x = MINE_X + 46 - S.cam;
     ctx.save();
     ctx.translate(x, GROUND);
+    // rock pile
     ctx.fillStyle = '#6b7280';
     ctx.beginPath();
     ctx.moveTo(-70, 0); ctx.lineTo(-46, -66); ctx.lineTo(-10, -96); ctx.lineTo(26, -70);
@@ -1485,6 +2156,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     ctx.beginPath();
     ctx.moveTo(-40, -58); ctx.lineTo(-8, -88); ctx.lineTo(18, -60); ctx.lineTo(-14, -34);
     ctx.closePath(); ctx.fill();
+    // gold veins
     var g = ctx.createLinearGradient(0, -90, 0, 0);
     g.addColorStop(0, '#ffe680'); g.addColorStop(1, '#e0a91b');
     ctx.fillStyle = g;
@@ -1498,6 +2170,8 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     ctx.restore();
   }
 
+  function statuePose(side) { return { lean: side === 'player' ? 0.04 : -0.04, armR: 0.26, armL: -0.22, head: 0 }; }
+
   function drawStatue(statue, side, headImg) {
     var team = side === 'player' ? S.player : S.enemy;
     var x = statue.x - S.cam;
@@ -1505,6 +2179,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
 
     ctx.save();
     ctx.translate(x, GROUND + 4);
+    // pedestal
     ctx.fillStyle = '#9aa3ad';
     ctx.beginPath();
     ctx.moveTo(-58, 0); ctx.lineTo(58, 0); ctx.lineTo(44, -36); ctx.lineTo(-44, -36);
@@ -1519,10 +2194,12 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       weapon: null, metal: '#c3ccd6', wood: '#8f7d68',
       headImg: null, alpha: 1
     };
-    var pose = { lean: side === 'player' ? 0.04 : -0.04, armR: 0.26, armL: -0.22, head: 0 };
-    drawDummy(ctx, cfg, pose);
+    var pose = statuePose(side);
+    if (statue.rag) drawRagdoll(ctx, statue.rag, cfg, S.cam);
+    else drawDummy(ctx, cfg, pose);
 
-    if (dmg > 0.25) {
+    // cracks
+    if (dmg > 0.25 && !statue.rag) {
       ctx.save();
       ctx.strokeStyle = 'rgba(40,44,52,0.55)';
       ctx.lineWidth = 3;
@@ -1534,6 +2211,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       ctx.restore();
     }
 
+    // pole + banner beside the statue
     ctx.save();
     ctx.translate(x + (side === 'player' ? -104 : 104), GROUND - 330);
     ctx.fillStyle = '#5b4a34';
@@ -1541,8 +2219,12 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     var dir = side === 'player' ? 1 : -1;
     ctx.fillStyle = team.body;
     ctx.beginPath();
-    ctx.moveTo(0, 6); ctx.lineTo(62 * dir, 16); ctx.lineTo(58 * dir, 52); ctx.lineTo(0, 44);
-    ctx.closePath(); ctx.fill();
+    ctx.moveTo(0, 6);
+    ctx.lineTo(62 * dir, 16);
+    ctx.lineTo(58 * dir, 52);
+    ctx.lineTo(0, 44);
+    ctx.closePath();
+    ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
     ctx.beginPath();
     ctx.arc(34 * dir, 30, 7, 0, Math.PI * 2);
@@ -1552,13 +2234,10 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
 
   function drawUnit(u) {
     var team = u.side === 'player' ? S.player : S.enemy;
-    var pose = clipPose(u.clip, u.clipT);
+    var pose = poseOf(u);
+    var rag = u.rag;
 
-    if (u.clip === 'walk') {
-      pose = clipPose('walk', (u.walkPhase % 1) * CLIPS.walk.dur);
-    }
-
-    if (u.sel) {
+    if (u.sel && !rag) {
       ctx.save();
       ctx.strokeStyle = '#FFD23F';
       ctx.lineWidth = 3;
@@ -1570,11 +2249,14 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       ctx.restore();
     }
 
+    // shadow (a flying body's shadow shrinks with height)
+    var fade = u.dead ? 1 - clamp((u.deathT - 4.6) / 1.4, 0, 1) : 1;
+    var sh = rag ? clamp(1 - (GROUND - rag.p[0].y - 20 * u.scale) / 400, 0.3, 1) : 1;
     ctx.save();
-    ctx.globalAlpha = 0.22;
+    ctx.globalAlpha = 0.22 * fade * sh;
     ctx.fillStyle = '#000';
     ctx.beginPath();
-    ctx.ellipse(u.x - S.cam, GROUND + 2, 22 * u.scale, 6 * u.scale, 0, 0, Math.PI * 2);
+    ctx.ellipse((rag ? rag.hipX() : u.x) - S.cam, GROUND + 2, (rag ? 34 : 22) * u.scale * sh, 6 * u.scale, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
@@ -1587,9 +2269,9 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       shield: u.def.weapon === 'spear' ? (u.side === 'player' ? '#dbeafe' : '#fde2e2') : null,
       headImg: u.side === 'enemy' ? S.enemyHead : null,
       metal: team.metal, wood: '#8b5a2b',
-      alpha: u.dead ? Math.max(0, 1 - Math.max(0, u.deathT - 2.6) / 1.6) : 1
+      alpha: fade
     };
-    if (u.dead) pose = clipPose(u.deathT < CLIPS.fall.dur ? 'fall' : 'dead', u.clipT);
+    if (rag) { drawRagdoll(ctx, rag, cfg, S.cam); return; }
     drawDummy(ctx, cfg, pose);
 
     if (u.slow > 0 && !u.dead) {
@@ -1602,6 +2284,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       ctx.restore();
     }
 
+    // health bar
     if (!u.dead && u.hp < u.maxHp) {
       var w = 38 * u.scale + 10, h = 5;
       var bx = u.x - S.cam - w / 2, by = GROUND - 132 * u.scale;
@@ -1611,6 +2294,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       ctx.fillRect(bx, by, w * Math.max(0, u.hp / u.maxHp), h);
     }
 
+    // carried gold
     if (u.carry) {
       ctx.save();
       ctx.fillStyle = '#FFD23F';
@@ -1619,7 +2303,6 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       ctx.fill();
       ctx.restore();
     }
-    ctx.restore();
   }
 
   function drawShots() {
@@ -1696,6 +2379,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     if (shakeAmt > 0.2) { sx = rnd(-shakeAmt, shakeAmt); sy = rnd(-shakeAmt, shakeAmt) * 0.5; }
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // letterbox bars continue the stage colours instead of a dark frame
     var bg = ctx.createLinearGradient(0, 0, 0, canvas.height / dpr);
     bg.addColorStop(0, lv.sky[0]);
     bg.addColorStop(0.7, lv.sky[1]);
@@ -1728,6 +2412,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
 
     ctx.restore();
 
+    // screen-space overlays: selection marquee and the spell target ring
     if (S.marquee) {
       var mx = Math.min(S.marquee.x0, S.marquee.x1), my = Math.min(S.marquee.y0, S.marquee.y1);
       var mw = Math.abs(S.marquee.x1 - S.marquee.x0), mh = Math.abs(S.marquee.y1 - S.marquee.y0);
@@ -1743,7 +2428,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       var apx = view.ox + (S.pointer.x - S.cam) * view.scale;
       var apy = view.oy + S.pointer.y * view.scale;
       ctx.save();
-      ctx.strokeStyle = S.arming === 'freeze' ? 'rgba(150,225,255,0.9)' : S.arming === 'mend' ? 'rgba(140,240,150,0.9)' : 'rgba(255,210,63,0.9)';
+      ctx.strokeStyle = S.arming === 'freeze' ? 'rgba(150,225,255,0.9)' : S.arming === 'mend' ? 'rgba(140,240,150,0.9)' : S.arming === 'blast' ? 'rgba(255,130,50,0.95)' : 'rgba(255,210,63,0.9)';
       ctx.setLineDash([8, 8]);
       ctx.lineWidth = 2.5;
       ctx.beginPath();
@@ -1755,7 +2440,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     syncHud();
   }
 
-  /* HUD */
+  /* ------------------------------------------------------------------- HUD */
   function syncHud() {
     if (!el.gold) return;
     el.gold.textContent = Math.floor(S.gold);
@@ -1863,6 +2548,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
         '<span class="qfill"></span>' +
         '<span class="badge">0</span>' +
         '<span class="auto" style="display:none">AUTO</span>';
+      // little portrait of the unit, drawn from the same rig
       var thumb = document.createElement('canvas');
       thumb.className = 'ic';
       thumb.width = 48;
@@ -1887,6 +2573,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     showHint(S.auto[k] ? 'Auto-training ' + UNITS[k].name + ' — right-click again to stop' : 'Stopped auto-training ' + UNITS[k].name);
   }
 
+  // Stance lines, spell buttons and the forge button live in one command panel.
   function buildCmd() {
     if (!el.cmd) return;
     el.cmd.innerHTML = '';
@@ -1964,7 +2651,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     renderShop();
   }
 
-  /* selection */
+  /* ------------------------------------------------------------- selection */
   function syncSel() {
     S.units.forEach(function (u) { u.sel = S.sel.indexOf(u) >= 0; });
   }
@@ -1989,7 +2676,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   function unitAt(wx) {
     var best = null, bd = 1e9;
     S.units.forEach(function (u) {
-      if (u.dead || u.side !== 'player') return;
+      if (u.dead || u.rag || u.side !== 'player' || u.key === 'miner') return;
       var d = Math.abs(u.x - wx);
       if (d < 34 * u.scale * 1.7 && d < bd) { bd = d; best = u; }
     });
@@ -1997,260 +2684,432 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   }
 
   function selectBox(m, add) {
-    // ... (selection box logic)
+    var a = Math.min(m.x0, m.x1), b = Math.max(m.x0, m.x1);
+    var wx0 = (a - view.ox) / view.scale + S.cam;
+    var wx1 = (b - view.ox) / view.scale + S.cam;
+    var pick = S.units.filter(function (u) {
+      return !u.dead && u.side === 'player' && u.key !== 'miner' && u.x >= wx0 - 8 && u.x <= wx1 + 8;
+    });
+    if (add) {
+      pick.forEach(function (u) { if (S.sel.indexOf(u) < 0) S.sel.push(u); });
+      syncSel();
+    } else setSel(pick);
   }
 
-  /* input */
-  function bindInput() {
-    var started = false;
-    var ptr = { moved: false, x0: 0, y0: 0, x1: 0, y1: 0 };
-    canvas.addEventListener('pointerdown', function (e) {
-      e.preventDefault();
-      started = true;
-      var pos = screenToWorld(e.clientX, e.clientY);
-      ptr.moved = false;
-      ptr.x0 = pos.x; ptr.y0 = pos.y;
-      ptr.x1 = pos.x; ptr.y1 = pos.y;
-
-      // right-drag camera pan
-      if (e.button === 2) {
-        S.camManual = 1;
-        S.camStart = S.cam;
-        return;
-      }
-
-      // left-click unit selection
-      var u = unitAt(pos.x);
-      if (u) {
-        if (e.shiftKey) toggleSel(u);
-        else setSel([u]);
-      } else {
-        // start drag-box selection
-        S.sel = [];
-        setSel([]);
-        ptr.marquee = { x0: pos.x, y0: pos.y, x1: pos.x, y1: pos.y };
-      }
-
-      // spell targeting
-      if (S.arming) {
-        castSpell(S.arming, pos.x);
-        S.arming = null;
-        if (el.spellBtn) {
-          for (var pk in el.spellBtn) el.spellBtn[pk].classList.remove('on');
-        }
-      }
-    }, { passive: false });
-
-    canvas.addEventListener('pointermove', function (e) {
-      if (!started) return;
-      var pos = screenToWorld(e.clientX, e.clientY);
-      ptr.x1 = pos.x; ptr.y1 = pos.y;
-
-      if (!S.camManual) {
-        if (ptr.marquee) {
-          ptr.marquee.x1 = pos.x; ptr.marquee.y1 = pos.y;
-        }
-        return;
-      }
-
-      var dx = e.clientX - ptr.startX;
-      var dy = e.clientY - ptr.startY;
-      S.cam = clamp(S.camStart + dx, 0, WORLD_W - VW);
-    }, { passive: false });
-
-    canvas.addEventListener('pointerup', function (e) {
-      if (!started) return;
-
-      // camera pan end
-      if (S.camManual) {
-        S.camManual = 0;
-        return;
-      }
-
-      // finish marquee selection
-      if (ptr.marquee) {
-        var mx = Math.min(ptr.x0, ptr.x1), my = Math.min(ptr.y0, ptr.y1);
-        var mw = Math.abs(ptr.x1 - ptr.x0), mh = Math.abs(ptr.y1 - ptr.y0);
-        if (mw > 8 || mh > 8) {
-          var wx = clamp((mx + mw / 2 - view.ox) / view.scale + S.cam, 60, WORLD_W - 60);
-          var unitsInBox = S.units.filter(function (u) {
-            if (u.dead || u.side !== 'player') return false;
-            return u.x >= wx - mw / 2 - 18 && u.x <= wx + mw / 2 + 18 &&
-                   u.y >= my - mh / 2 - 18 && u.y <= my + mh / 2 + 18;
-          });
-          setSel(unitsInBox);
-        }
-        ptr.marquee = null;
-      }
-
-      // spell ring release
-      if (S.arming && S.pointer) {
-        var apx = view.ox + (S.pointer.x - S.cam) * view.scale;
-        var apy = view.oy + S.pointer.y * view.scale;
-        castSpell(S.arming, apx);
-        S.arming = null;
-        if (el.spellBtn) {
-          for (var pk in el.spellBtn) el.spellBtn[pk].classList.remove('on');
-        }
-      }
-
-      started = false;
-    }, { passive: false });
+  function issueOrder(wx) {
+    if (!S.sel.length) return;
+    var foe = null, best = 42;
+    S.units.forEach(function (o) {
+      if (o.dead || o.side === 'player') return;
+      var d = Math.abs(o.x - wx);
+      if (d < best) { best = d; foe = o; }
+    });
+    if (foe) {
+      S.sel.forEach(function (u) { u.cmd = { type: 'attack', target: foe }; });
+      S.fx.push({ kind: 'boom', x: foe.x, y: GROUND - 60, life: 0.3, t: 0, r: 34 });
+    } else {
+      var list = S.sel.slice().sort(function (a, b) { return a.x - b.x; });
+      list.forEach(function (u, i) {
+        u.cmd = { type: 'move', x: clamp(wx + (i - (list.length - 1) / 2) * 34, 60, WORLD_W - 60) };
+      });
+      puff(wx, GROUND, 5, '#ffe9b0');
+    }
   }
 
   function showHint(text) {
     if (!el.hint) return;
     el.hint.textContent = text;
     el.hint.classList.add('show');
-    setTimeout(function () { el.hint.classList.remove('show'); }, 2500);
+    S.hintT = 2.2;
   }
 
-  function endBattle(win) {
-    S.state = win ? 'win' : 'lose';
-    var ov = win ? '#over' : '#menu';
-    el.menu.style.display = 'none';
-    el.shop.style.display = 'none';
-    el.over.style.display = '';
-    el.oT.textContent = win ? 'VICTORY!' : 'DEFEAT!';
-    el.oS.textContent = win ?
-      'Enemy statue destroyed. Advance to the next nation.' :
-      'Your statue has fallen. Return to the menu?';
-  }
-
-  /* init */
-  function init() {
-    canvas = document.getElementById('c');
-    ctx = canvas.getContext('2d');
-    el.gold = document.getElementById('gold');
-    el.pops = document.getElementById('pops');
-    el.pHp = document.getElementById('pHp');
-    el.pHpT = document.getElementById('pHpT');
-    el.eHp = document.getElementById('eHp');
-    el.eHpT = document.getElementById('eHpT');
-    el.mFill = document.getElementById('mFill');
-    el.manaN = document.getElementById('manaN');
-    el.army = document.getElementById('army');
-    el.qstrip = document.getElementById('qstrip');
-    el.bar = document.getElementById('bar');
-    el.cmd = document.getElementById('cmd');
-    el.stanceBtn = {};
-    el.spellBtn = {};
-    el.bar = {};
-    el.buttons = {};
-    el.upRow = document.getElementById('upRow');
-    el.shop = document.getElementById('shop');
-    el.oT = document.getElementById('oT');
-    el.oS = document.getElementById('oS');
-    el.oNext = document.getElementById('oNext');
-    el.oMenu = document.getElementById('oMenu');
-
-    canvas.width = VW * dpr;
-    canvas.height = VH * dpr;
-    canvas.style.width = VW + 'px';
-    canvas.style.height = VH + 'px';
-
-    bindInput();
-
-    // nation selection
-    var nationsDiv = document.getElementById('nations');
-    LEVELS.forEach(function (lv, i) {
-      var btn = document.createElement('button');
-      btn.className = 'nat' + (i === 0 ? ' on' : '');
-      btn.innerHTML = '<img src="assets/parts/' + lv.head + '.png" alt="' + lv.name + ' head">' +
-        '<small>' + lv.name + '</small>';
-      btn.addEventListener('click', function () { startLevel(i); });
-      nationsDiv.appendChild(btn);
-    });
-
-    document.addEventListener('keydown', function (e) {
-      if (S.state === 'menu') {
-        if (e.key >= '1' && e.key <= '9') { startLevel(parseInt(e.key, 10) - 1); }
-        if (e.key === 'Escape') { location.reload(); }
-        return;
-      }
-      if (S.state === 'win' || S.state === 'lose') {
-        if (e.key === 'Escape') { location.reload(); }
-        if (e.key === ' ') { nextNation(); }
-        return;
-      }
-      if (S.state === 'play') {
-        var k = e.key;
-        if (k >= 'z' && k <= 'z' || k >= '0' && k <= '9') {
-          // hotkeys 1-6 for unit training
-          if (k >= '1' && k <= '6') { toggleAuto(UNIT_ORDER[k.charCodeAt(0) - 49]); }
-        }
-        if (k === 'z') setStance('attack');
-        if (k === 'x') setStance('defend');
-        if (k === 'c') setStance('garrison');
-        if (k === 'v') setStance('retreat');
-        if (k === 'b') setStance('stop');
-        if (k === 'q') armSpell('volley');
-        if (k === 'w') armSpell('freeze');
-        if (k === 'e') armSpell('mend');
-        if (k === 'g') { toggleShop(); }
-        if (k === 'Escape') { location.reload(); }
-      }
-    });
-  }
-
-  function startLevel(i) {
+  /* ---------------------------------------------------------------- battle */
+  function startBattle(levelIndex) {
+    S.starts = (S.starts || 0) + 1;
+    S.level = levelIndex;
+    var lv = LEVELS[levelIndex];
     S.state = 'play';
-    S.level = i;
-    S.gold = 0;
-    S.enemyGold = 0;
+    S.t = 0;
+    S.gold = 380;
+    S.enemyGold = 40;
+    S.rate = lv.rate;
+    S.mult = lv.mult;
+    S.pool = lv.pool;
     S.units = [];
     S.shots = [];
     S.fx = [];
     S.queue = [];
     S.enemyQueue = [];
-    S.pStatue = null;
-    S.eStatue = null;
-    S.mult = LEVELS[i].mult || 1;
-    S.rate = LEVELS[i].rate || 6;
-    S.pool = LEVELS[i].pool || ['sword', 'archer'];
-    S.enemyHead = LEVELS[i].head || 'h_Dummyland';
+    S.cam = 0;
+    S.camManual = 0;
     S.stance = 'attack';
+    S.sel = [];
+    S.marquee = null;
+    S.arming = null;
     S.mana = 40;
+    S.endT = 0;
+    S.spells = { volley: { cd: 0 }, freeze: { cd: 0 }, mend: { cd: 0 }, blast: { cd: 0 } };
     S.upg = { mine: 0, blades: 0, armor: 0 };
     S.auto = {};
+    qsign = '';
+    S.pStatue = { x: PLAYER_X, hp: lv.statue, max: lv.statue };
+    S.eStatue = { x: ENEMY_X, hp: lv.statue, max: lv.statue };
+    S.enemyHead = ART[lv.head] || null;
 
-    // create player statue
-    S.pStatue = { x: PLAYER_X, hp: LEVELS[i].statue || 2400, max: LEVELS[i].statue || 2400 };
-    // create enemy statue
-    S.eStatue = { x: ENEMY_X, hp: LEVELS[i].statue || 2400, max: LEVELS[i].statue || 2400 };
-
-    // spawn initial army
-    for (var j = 0; j < 8; j++) makeUnit('enemy', S.pool[0]);
-
-    // show hint
-    showHint('Gold income: ' + S.rate + '/sec. Use 1-6 for auto-train, Z/X/C/V/B for stances, Q/W/E for spells, G for Forge.');
+    for (var i = 0; i < 3; i++) makeUnit('player', 'miner', true);
+    makeUnit('player', 'sword', true);
+    el.menu.style.display = 'none';
+    el.over.style.display = 'none';
+    if (el.shop) el.shop.style.display = 'none';
+    el.dock.classList.add('show');
+    syncBar();
+    buildCmd();
+    showHint('Tap a button to build. Diggers mine gold — protect them!');
+    document.body.classList.add('playing');
   }
 
-  function nextNation() {
-    S.level++;
-    if (S.level >= LEVELS.length) S.level = 0;
-    startLevel(S.level);
+  // The statue topples as a giant stone ragdoll and the losing army is flung
+  // into the air; the result card waits until the show is over.
+  function endBattle(win) {
+    if (S.state !== 'play') return;
+    S.state = win ? 'win' : 'lose';
+    if (win) S.cleared[S.level] = true;
+    S.arming = null;
+    S.marquee = null;
+    el.dock.classList.remove('show');
+    if (el.shop) el.shop.style.display = 'none';
+
+    var side = win ? 'enemy' : 'player';
+    var st = win ? S.eStatue : S.pStatue;
+    var away = win ? 1 : -1;
+    st.hp = 0;
+    st.rag = Ragdoll.fromPose(st.x, GROUND, 1.9, win ? -1 : 1, statuePose(side));
+    st.rag.groundY = GROUND + 4;
+    st.rag.minX = 10;
+    st.rag.maxX = WORLD_W - 10;
+    // the statue tips back toward the attackers, so the fall stays on screen
+    st.rag.push(-away * 260, -360, -away * 2.4);
+    S.fx.push({ kind: 'boom', x: st.x, y: GROUND - 120, life: 0.6, t: 0, r: 220 });
+    puff(st.x, GROUND, 24, '#c9ced6');
+    S.units.forEach(function (u) {
+      if (u.dead || u.side !== side) return;
+      var d = (u.x - st.x) * away >= 0 ? 1 : -1;
+      killUnit(u, { vx: away * rnd(200, 520) + d * 80, vy: rnd(-900, -500), spin: rnd(-8, 8) });
+    });
+    shake(14);
+    sfx('boom');
+    S.endT = 1.8;
   }
 
-  /* run */
-  function gameLoop() {
-    S.t += 1 / 60;
-    var dt = 1 / 60;
+  function showOver() {
+    var win = S.state === 'win';
+    el.oT.textContent = win ? 'VICTORY!' : 'DEFEAT';
+    el.oS.innerHTML = win
+      ? 'The ' + LEVELS[S.level].name + ' dummy is rubble. Your horde grows.'
+      : 'Your statue is scrap. Build more diggers, then more swords, and try again.';
+    el.oNext.style.display = win && S.level < LEVELS.length - 1 ? '' : 'none';
+    el.over.style.display = '';
+    renderNations();
+    sfx(win ? 'win' : 'lose');
+  }
 
-    updateUnits(dt);
-    updateShots(dt);
-    updateFx(dt);
-    updateQueue(dt);
-    updateAI(dt);
-    updateCamera(dt);
+  function renderNations() {
+    var host = el.nations;
+    host.innerHTML = '';
+    LEVELS.forEach(function (lv, i) {
+      var d = document.createElement('button');
+      d.className = 'nat' + (i === S.level ? ' on' : '') + (S.cleared[i] ? ' done' : '');
+      d.innerHTML = '<img alt="' + lv.name + '" src="assets/parts/' + lv.head + '.png"><small>' + lv.name + '</small>';
+      d.addEventListener('click', function () {
+        S.level = i;
+        Array.prototype.forEach.call(host.children, function (c, j) { c.classList.toggle('on', j === i); });
+      });
+      host.appendChild(d);
+    });
+  }
 
+  /* --------------------------------------------------------------- input */
+  // Held arrow/A/D keys scroll smoothly; the old handler moved 13px per key repeat.
+  var PAN_KEYS = { a: -1, ArrowLeft: -1, d: 1, ArrowRight: 1 };
+  var keys = {};
+
+  function bindInput() {
+    window.addEventListener('keyup', function (e) { delete keys[e.key]; });
+    window.addEventListener('blur', function () { keys = {}; });
+    el.play.addEventListener('click', function () { startBattle(S.level); });
+    el.oMenu.addEventListener('click', function () {
+      S.state = 'menu';
+      el.over.style.display = 'none';
+      el.menu.style.display = '';
+      el.dock.classList.remove('show');
+    });
+    el.oNext.addEventListener('click', function () { startBattle(Math.min(LEVELS.length - 1, S.level + 1)); });
+
+    window.addEventListener('keydown', function (e) {
+      if (e.key >= '1' && e.key <= '6') {
+        var k = UNIT_ORDER[parseInt(e.key, 10) - 1];
+        if (k) queueUnit(k);
+      }
+      if (PAN_KEYS[e.key]) keys[e.key] = true;
+      var stKey = { z: 'attack', x: 'defend', c: 'garrison', v: 'retreat', b: 'stop' }[e.key];
+      if (stKey) setStance(stKey);
+      if (e.key === 'q') armSpell('volley');
+      if (e.key === 'w') armSpell('freeze');
+      if (e.key === 'e') armSpell('mend');
+      if (e.key === 'r') armSpell('blast');
+      if (e.key === 'g') toggleShop();
+      if (e.key === 'Escape') {
+        S.arming = null;
+        setSel([]);
+        if (el.shop) el.shop.style.display = 'none';
+      }
+    });
+
+    // RTS-style mouse: left selects, left-drag boxes, right-click orders, right-drag pans.
+    var ptr = null;
+    canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+    canvas.addEventListener('pointerdown', function (e) {
+      var p = screenToWorld(e.clientX, e.clientY);
+      S.pointer = { x: p.x, y: p.y };
+      if (S.state !== 'play') return;
+      // Touch has no right button: tap a dummy to (de)select it, drag to scroll,
+      // tap the ground to send the selected dummies there.
+      if (e.pointerType === 'touch') {
+        if (S.arming) {
+          if (castSpell(S.arming, p.x)) S.arming = null;
+          return;
+        }
+        if (!S.touchHelp) { S.touchHelp = true; showHint('Tap dummies to pick them, tap the ground to send them, drag to scroll'); }
+        ptr = { mode: 'pan', cx: e.clientX, cy: e.clientY, moved: false, wx: p.x, add: false, button: 0, touch: true, unit: unitAt(p.x) };
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
+      if (e.button === 2) {
+        ptr = { mode: 'pan', cx: e.clientX, cy: e.clientY, moved: false, wx: p.x, add: false, button: 2 };
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
+      if (S.arming) {
+        if (castSpell(S.arming, p.x)) S.arming = null;
+        return;
+      }
+      var hit = unitAt(p.x);
+      if (hit) {
+        if (e.shiftKey) toggleSel(hit); else setSel([hit]);
+        ptr = { mode: 'pan', cx: e.clientX, cy: e.clientY, moved: false, wx: p.x, add: false, button: 0 };
+      } else {
+        ptr = { mode: 'sel', cx: e.clientX, cy: e.clientY, moved: false, wx: p.x, add: e.shiftKey, button: 0 };
+        S.marquee = { x0: p.sx, y0: p.sy, x1: p.sx, y1: p.sy };
+      }
+      canvas.setPointerCapture(e.pointerId);
+    });
+
+    canvas.addEventListener('pointermove', function (e) {
+      var p = screenToWorld(e.clientX, e.clientY);
+      S.pointer = { x: p.x, y: p.y };
+      if (!ptr) return;
+      if (Math.abs(e.clientX - ptr.cx) > 5 || Math.abs(e.clientY - ptr.cy) > 5) ptr.moved = true;
+      if (ptr.mode === 'sel' && S.marquee) {
+        S.marquee.x1 = p.sx;
+        S.marquee.y1 = p.sy;
+      } else if (ptr.mode === 'pan') {
+        var ddx = e.clientX - ptr.cx;
+        ptr.cx = e.clientX;
+        ptr.cy = e.clientY;
+        S.cam = clamp(S.cam - ddx / view.scale, 0, WORLD_W - VW);
+        S.camManual = 3;
+      }
+    });
+
+    canvas.addEventListener('pointerup', function () {
+      if (!ptr) return;
+      if (ptr.touch) {
+        if (!ptr.moved) {
+          if (ptr.unit) toggleSel(ptr.unit);
+          else if (S.sel.length) issueOrder(ptr.wx);
+        }
+        ptr = null;
+        return;
+      }
+      if (ptr.mode === 'sel') {
+        if (ptr.moved && S.marquee) selectBox(S.marquee, ptr.add);
+        else if (!ptr.add) setSel([]);
+        S.marquee = null;
+      } else if (ptr.button === 2 && !ptr.moved) {
+        issueOrder(ptr.wx);
+      }
+      ptr = null;
+    });
+    canvas.addEventListener('pointercancel', function () { ptr = null; S.marquee = null; });
+
+    window.addEventListener('keydown', function (e) {
+      if (e.key === 'a' || e.key === 'ArrowLeft' || e.key === 'd' || e.key === 'ArrowRight') e.preventDefault();
+    });
+  }
+
+  function resize() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    var w = document.getElementById('stage').clientWidth;
+    var h = document.getElementById('stage').clientHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    var scale = Math.min(w / VW, h / VH);
+    view.scale = scale;
+    view.ox = (w - VW * scale) / 2;
+    view.oy = (h - VH * scale) / 2;
+  }
+
+  // Re-fit, then draw once: a resized canvas is blank until the next frame,
+  // and the loop may be frozen.
+  function refit() {
+    resize();
+    if (S.pStatue || S.state === 'menu') render();
+  }
+
+  // Stop the clock in place while the player is away; any return carries on.
+  var frozen = false;
+  function freeze() { frozen = true; keys = {}; }
+  function thaw() {
+    if (document.hidden) return;
+    if (frozen) { frozen = false; last = 0; }
+  }
+
+  /* ------------------------------------------------------------------ loop */
+  var last = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (frozen) { last = 0; return; }
+    var dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+    last = now;
+    // a slow frame is split into small steps so fast bodies do not tunnel
+    while (dt > 0) {
+      var h = Math.min(dt, 1 / 30);
+      tick(h);
+      dt -= h;
+    }
     render();
-
-    requestAnimationFrame(gameLoop);
   }
 
-  init();
-  gameLoop();
+  function tick(dt) {
+    if (S.state !== 'play' && S.state !== 'win' && S.state !== 'lose') return;
+    var pan = 0;
+    for (var pk in keys) pan += PAN_KEYS[pk] || 0;
+    if (pan && S.state === 'play') { S.cam += clamp(pan, -1, 1) * 900 * dt; S.camManual = 3; }
+    if (S.state === 'play') {
+      S.t += dt;
+      S.mana = Math.min(MANA_MAX, S.mana + MANA_REGEN * dt);
+      for (var sk2 in S.spells) {
+        if (S.spells[sk2].cd > 0) S.spells[sk2].cd = Math.max(0, S.spells[sk2].cd - dt);
+      }
+      autoTrain();
+      updateQueue(dt);
+      updateAI(dt);
+      updateUnits(dt);
+      updateShots(dt);
+      if (S.sel.length) { S.sel = S.sel.filter(function (u) { return !u.dead; }); syncSel(); }
+    } else if (S.endT > 0) {
+      S.endT -= dt;
+      if (S.endT <= 0) showOver();
+    }
+    updateRagdolls(dt);
+    var stones = [S.pStatue, S.eStatue];
+    for (var si = 0; si < 2; si++) if (stones[si] && stones[si].rag) stones[si].rag.update(dt);
+    updateFx(dt);
+    updateCamera(dt);
+    shakeAmt *= Math.pow(0.001, dt);
+    S.cam = clamp(S.cam, 0, WORLD_W - VW);
+    if (S.hintT > 0) { S.hintT -= dt; if (S.hintT <= 0) el.hint.classList.remove('show'); }
+  }
+
+  // Debug/verification hook: lets a test harness advance the battle deterministically.
+  window.__dummiesSiege = {
+    state: S,
+    tick: function (dt, draw) { tick(dt); if (draw !== false) render(); },
+    start: startBattle,
+    queue: queueUnit,
+    stance: setStance,
+    cast: castSpell,
+    order: issueOrder,
+    selectAll: function () { setSel(S.units.filter(function (u) { return !u.dead && u.side === 'player' && u.key !== 'miner'; })); },
+    upgrade: buyUpgrade,
+    end: endBattle
+  };
+
+  /* ------------------------------------------------------------------ boot */
+  function boot() {
+    canvas = document.getElementById('c');
+    ctx = canvas.getContext('2d');
+    el = {
+      gold: document.getElementById('gold'),
+      pops: document.getElementById('pops'),
+      pHp: document.getElementById('pHp'),
+      eHp: document.getElementById('eHp'),
+      pHpT: document.getElementById('pHpT'),
+      eHpT: document.getElementById('eHpT'),
+      bar: document.getElementById('bar'),
+      dock: document.getElementById('dock'),
+      cmd: document.getElementById('cmd'),
+      qstrip: document.getElementById('qstrip'),
+      shop: document.getElementById('shop'),
+      upRow: document.getElementById('upRow'),
+      shopClose: document.getElementById('shopClose'),
+      manaN: document.getElementById('manaN'),
+      mFill: document.getElementById('mFill'),
+      army: document.getElementById('army'),
+      hint: document.getElementById('hint'),
+      menu: document.getElementById('menu'),
+      over: document.getElementById('over'),
+      oT: document.getElementById('oT'),
+      oS: document.getElementById('oS'),
+      oNext: document.getElementById('oNext'),
+      oMenu: document.getElementById('oMenu'),
+      nations: document.getElementById('nations'),
+      play: document.getElementById('play')
+    };
+
+    loadArt().then(function () {
+      renderNations();
+      buildCmd();
+      syncBar();
+      bindInput();
+      if (el.shopClose) el.shopClose.addEventListener('click', function () { el.shop.style.display = 'none'; });
+      resize();
+      window.addEventListener('resize', refit);
+      window.addEventListener('orientationchange', function () { setTimeout(refit, 120); });
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', refit);
+      document.addEventListener('visibilitychange', function () { if (document.hidden) freeze(); else thaw(); });
+      window.addEventListener('blur', freeze);
+      window.addEventListener('pagehide', freeze);
+      document.addEventListener('freeze', freeze);
+      window.addEventListener('focus', thaw);
+      window.addEventListener('pageshow', thaw);
+      document.addEventListener('pointerdown', thaw, true);
+      document.addEventListener('keydown', thaw, true);
+      requestAnimationFrame(frame);
+    }).catch(function (err) {
+      el.nations.innerHTML = '<p style="color:#b91c1c">' + err.message + '</p>';
+      console.error(err);
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+
+</script>
+<script>
+(function () {
+  var b = document.getElementById('mute');
+  function show() { b.textContent = SFX.isMuted() ? '🔇' : '🔊'; }
+  b.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+  b.addEventListener('click', function (e) { e.stopPropagation(); SFX.toggle(); show(); b.blur(); });
+  show();
+  // the credit must stay on screen
+  var c = document.getElementById('credit');
+  if (!c || c.textContent.indexOf('DoonDookStudio') < 0) document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed !important;bottom:4px !important;right:6px !important;z-index:99999 !important;color:#fff !important;font:12px sans-serif !important">Created by: DoonDookStudio v0.2.0</div>');
 })();
 </script>
 </body>

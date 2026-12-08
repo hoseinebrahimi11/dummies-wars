@@ -1,0 +1,114 @@
+/* Synthesised sound effects (no audio files). One AudioContext, unlocked from the
+   first tap/click/key, silenced while the page is hidden. */
+(function (global) {
+  'use strict';
+
+  var ac = null, master = null, noiseBuf = null;
+  var muted = false;
+  var lastAt = {};
+  try { muted = localStorage.getItem('dw_mute') === '1'; } catch (e) { /* storage blocked */ }
+
+  function ensure() {
+    if (ac) return ac;
+    var AC = global.AudioContext || global.webkitAudioContext;
+    if (!AC) return null;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* not supported */ }
+    ac = new AC();
+    master = ac.createGain();
+    master.gain.value = muted ? 0 : 0.55;
+    master.connect(ac.destination);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.6, ac.sampleRate);
+    var d = noiseBuf.getChannelData(0);
+    for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return ac;
+  }
+
+  function resume() {
+    if (document.hidden) return;
+    if (!ensure()) return;
+    if (ac.state !== 'running') ac.resume().catch(function () {});
+    master.gain.value = muted ? 0 : 0.55;
+  }
+
+  // iOS only starts audio from the end of a gesture; Android is fine on the down.
+  ['touchend', 'click', 'keydown'].forEach(function (ev) {
+    document.addEventListener(ev, resume, true);
+  });
+  ['touchstart', 'pointerdown'].forEach(function (ev) {
+    document.addEventListener(ev, function () { if (ac) resume(); }, true);
+  });
+  function hush() {
+    if (!ac) return;
+    master.gain.value = 0;
+    ac.suspend().catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) hush(); else resume(); });
+  global.addEventListener('pagehide', hush);
+  global.addEventListener('blur', hush);
+  global.addEventListener('focus', resume);
+
+  function ready(name, gap) {
+    if (muted || !ac || ac.state !== 'running') return false;
+    var now = ac.currentTime;
+    if (lastAt[name] && now - lastAt[name] < gap) return false;
+    lastAt[name] = now;
+    return true;
+  }
+
+  function env(g, t, a, peak, dur) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  }
+
+  function tone(type, f0, f1, dur, vol, at) {
+    var t = ac.currentTime + (at || 0);
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    env(g, t, 0.005, vol, dur);
+    o.connect(g); g.connect(master);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+
+  function noise(freq, q, dur, vol, at) {
+    var t = ac.currentTime + (at || 0);
+    var s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noiseBuf;
+    f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+    env(g, t, 0.004, vol, dur);
+    s.connect(f); f.connect(g); g.connect(master);
+    s.start(t, Math.random() * 0.3); s.stop(t + dur + 0.02);
+  }
+
+  var SOUNDS = {
+    hit: function () { noise(900 + Math.random() * 500, 1.2, 0.09, 0.35); tone('triangle', 220, 120, 0.08, 0.18); },
+    thud: function () { tone('sine', 140, 50, 0.16, 0.5); noise(300, 0.8, 0.12, 0.25); },
+    boing: function () { var b = 180 + Math.random() * 60; tone('sine', b, b * 3.2, 0.22, 0.28); },
+    boom: function () { tone('sine', 110, 32, 0.5, 0.7); noise(220, 0.6, 0.45, 0.5); },
+    shoot: function () { noise(2400, 3, 0.07, 0.15); },
+    coin: function () { tone('square', 990, 990, 0.06, 0.08); tone('square', 1320, 1320, 0.12, 0.08, 0.06); },
+    spawn: function () { tone('triangle', 330, 660, 0.12, 0.15); },
+    spell: function () { tone('sawtooth', 300, 1200, 0.3, 0.12); noise(3000, 2, 0.3, 0.12); },
+    win: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone('triangle', f, f, 0.22, 0.25, i * 0.13); }); },
+    lose: function () { [392, 330, 262, 196].forEach(function (f, i) { tone('triangle', f, f * 0.98, 0.3, 0.25, i * 0.18); }); }
+  };
+  // the minimum gap between two plays of one sound, so a big brawl is not a wall of noise
+  var GAP = { hit: 0.05, thud: 0.07, boing: 0.06, boom: 0.12, shoot: 0.08, coin: 0.12, spawn: 0.1, spell: 0.1, win: 1, lose: 1 };
+
+  global.SFX = {
+    play: function (name) {
+      if (!ready(name, GAP[name] || 0.05)) return;
+      SOUNDS[name]();
+    },
+    isMuted: function () { return muted; },
+    toggle: function () {
+      muted = !muted;
+      try { localStorage.setItem('dw_mute', muted ? '1' : '0'); } catch (e) { /* storage blocked */ }
+      if (master) master.gain.value = muted ? 0 : 0.55;
+      resume();
+      return muted;
+    }
+  };
+})(window);
