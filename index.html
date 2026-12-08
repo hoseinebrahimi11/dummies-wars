@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Dummies Siege — War of the Dummies</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap');
+html,body{margin:0;height:100%;background:#0d1a2b;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:"Fredoka",system-ui,sans-serif;color:#3b2a14}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#stage{position:relative;width:100%;height:100%;overflow:hidden}
+canvas{width:100%;height:100%;display:block}
+
+/* ---------- HUD ---------- */
+#hud{position:absolute;inset:0;pointer-events:none}
+.panel{position:absolute;top:.9em;display:flex;gap:.7em;align-items:center;background:rgba(24,18,10,.72);border:.18em solid rgba(255,210,63,.55);border-radius:1em;padding:.4em .9em;color:#ffe9b0;font-size:1.05em;font-weight:600;backdrop-filter:blur(3px)}
+#econ{left:.9em}
+#econ b{color:#FFD23F;font-size:1.25em;min-width:2.2em;display:inline-block}
+#pops{opacity:.85;font-weight:500}
+#bars{left:50%;transform:translateX(-50%);display:flex;gap:1.4em;background:none;border:none;padding:0}
+.sbar{width:16em}
+.sbar .lab{font-size:.72em;letter-spacing:.08em;text-transform:uppercase;color:#ffe9b0;opacity:.8;text-shadow:0 1px 2px #000;margin-bottom:.15em;display:flex;justify-content:space-between}
+.sbar .track{height:.75em;background:rgba(10,14,24,.75);border-radius:.5em;overflow:hidden;border:.1em solid rgba(255,255,255,.25)}
+.sbar .fill{height:100%;width:100%;transition:width .18s linear}
+.sbar.p .fill{background:linear-gradient(90deg,#2F6BFF,#7ab4ff)}
+.sbar.e .fill{background:linear-gradient(90deg,#E8262B,#ff7b6b)}
+.sbar.e .lab{text-align:right}
+
+#hint{position:absolute;left:50%;top:5.4em;transform:translateX(-50%);color:#fff;background:rgba(20,16,8,.7);padding:.35em 1em;border-radius:1em;font-size:.95em;opacity:0;transition:opacity .4s}
+#hint.show{opacity:1}
+
+/* ---------- build bar ---------- */
+#dock{position:absolute;left:50%;bottom:.5em;transform:translateX(-50%);display:none;flex-direction:column;gap:.35em;align-items:center;pointer-events:none;max-width:96vw}
+#dock.show{display:flex}
+#bar{display:flex;gap:.45em;pointer-events:auto;padding:.35em .45em;background:rgba(24,18,10,.6);border-radius:1em;border:.15em solid rgba(255,210,63,.35)}
+
+/* ---------- command dock: stance lines, spells, queue ---------- */
+#cmd{display:flex;gap:.3em;pointer-events:auto;background:rgba(24,18,10,.66);border:.15em solid rgba(255,210,63,.35);border-radius:.9em;padding:.3em .4em;align-items:stretch;flex-wrap:wrap;justify-content:center}
+.cbtn{position:relative;width:3.4em;height:3em;border-radius:.7em;border:.15em solid #3b2a14;background:linear-gradient(#f7e2a8,#e2bd6a);font:inherit;color:#3b2a14;cursor:pointer;padding:.1em 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.05em;overflow:hidden}
+.cbtn:hover{filter:brightness(1.07)}
+.cbtn .ci{font-size:1.2em;line-height:1}
+.cbtn .cl{font-size:.6em;font-weight:700;line-height:1;white-space:nowrap}
+.cbtn.on{background:linear-gradient(#9ad8ff,#2F6BFF);color:#fff;border-color:#12306e}
+.cbtn.cd{filter:grayscale(.85);opacity:.6}
+.cbtn .cdt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:1.05em;font-weight:700;color:#fff;background:rgba(10,14,24,.5)}
+.cbtn.small{width:3.5em}
+.cmdsep{width:.3em}
+#qstrip{display:flex;gap:.25em;pointer-events:auto}
+#qstrip:empty{display:none}
+.qi{position:relative;width:2.3em;height:2.3em;border-radius:.5em;border:.12em solid #3b2a14;background:#f7e2a8;display:flex;align-items:center;justify-content:center;font-size:1.05em;cursor:pointer;overflow:hidden}
+.qi .qf{position:absolute;left:0;bottom:0;height:.24em;background:#3CC13B}
+.qi:hover{filter:brightness(1.1)}
+.u .badge{position:absolute;top:.12em;right:.25em;font-size:.62em;font-weight:700;background:#2F6BFF;color:#fff;border-radius:.4em;padding:0 .28em}
+.u .auto{position:absolute;bottom:.15em;right:.25em;font-size:.56em;font-weight:700;color:#23891f;letter-spacing:.02em}
+#mana{left:.9em;top:3.7em;font-size:.9em;gap:.45em}
+#mana .ml{font-size:.72em;letter-spacing:.1em;opacity:.85}
+#mana .track{width:8.5em;height:.7em;background:rgba(10,14,24,.75);border-radius:.5em;overflow:hidden;border:.1em solid rgba(255,255,255,.25)}
+#mana .fill{height:100%;width:100%;background:linear-gradient(90deg,#a855f7,#38bdf8)}
+#army{opacity:.8;font-weight:500}
+#shop .row{display:flex;gap:.7em;margin:.5em 0 1em;flex-wrap:wrap}
+.up{flex:1 1 12em;background:#f7e2a8;border:.18em solid #3b2a14;border-radius:.8em;padding:.5em .7em;text-align:left;font:inherit;color:#3b2a14;cursor:pointer}
+.up:hover{filter:brightness(1.05)}
+.up .pips{display:flex;gap:.22em;margin:.35em 0}
+.up .pip{width:1em;height:.5em;border-radius:.25em;background:#d6c39a}
+.up .pip.f{background:#3CC13B}
+.up b{font-size:1.05em}
+.up small{display:block;font-size:.76em;opacity:.82;line-height:1.2}
+.up.no{filter:grayscale(.7);opacity:.7;cursor:not-allowed}
+.up.max{background:#d6efcd}
+.u{position:relative;width:5.4em;height:6.2em;border-radius:.9em;border:.2em solid #3b2a14;background:linear-gradient(#f7e2a8,#e2bd6a);font:inherit;color:#3b2a14;cursor:pointer;padding:0;box-shadow:0 .2em 0 #3b2a14;transition:transform .1s,filter .1s;overflow:hidden}
+.u:hover{transform:translateY(-.18em)}
+.u:active{transform:translateY(.1em);box-shadow:0 .1em 0 #3b2a14}
+.u .ic{display:block;width:2.4em;height:2.6em;margin:.05em auto 0}
+.u .nm{display:block;font-size:.78em;font-weight:700;line-height:1.05}
+.u .cost{display:block;font-size:.82em;font-weight:600;color:#8a5a00}
+.coin{display:inline-block;width:.72em;height:.72em;border-radius:50%;margin-right:.2em;vertical-align:-.05em;background:radial-gradient(circle at 35% 30%,#ffe680,#e0a91b);border:.06em solid #8a5a00}
+.coin-lg{display:inline-block;width:1.05em;height:1.05em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe680,#e0a91b);border:.08em solid #8a5a00;vertical-align:-.12em}
+.u .key{position:absolute;top:.15em;left:.35em;font-size:.7em;opacity:.55}
+.u .qfill{position:absolute;left:0;bottom:0;height:.35em;background:#3CC13B;width:0}
+.u.no{filter:grayscale(.75);opacity:.6;cursor:not-allowed}
+.u.queue{outline:.22em solid #3CC13B}
+
+/* ---------- overlays ---------- */
+.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,14,26,.62);pointer-events:auto}
+.card{background:#fff8e6;border:.3em solid #3b2a14;border-radius:1.6em;padding:1.2em 2em 1.5em;text-align:center;max-width:min(62em,92vw);box-shadow:0 1em 3em rgba(0,0,0,.5)}
+h1{margin:0;font-size:3.6em;line-height:1;font-weight:700;color:#2F6BFF;-webkit-text-stroke:.045em #1c1f3a;paint-order:stroke fill}
+h1 span{color:#E8262B}
+h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
+.sub{font-size:1.05em;line-height:1.4;margin:.5em 0 1em;max-width:34em}
+.sub b{color:#E8262B}
+.nations{display:grid;grid-template-columns:repeat(9,1fr);gap:.4em;margin-bottom:1em}
+.nat{background:#f7e2a8;border:.18em solid #3b2a14;border-radius:.8em;padding:.3em;cursor:pointer;position:relative}
+.nat img{width:100%;display:block;border-radius:.4em}
+.nat small{display:block;font-size:.62em;font-weight:700;line-height:1.1;margin-top:.15em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nat.on{background:#ffd86b;outline:.22em solid #2F6BFF}
+.nat.done::after{content:"✓";position:absolute;top:-.3em;right:-.3em;background:#3CC13B;color:#fff;border-radius:50%;width:1.2em;height:1.2em;font-size:.9em;line-height:1.2em}
+.btn{font:inherit;font-size:1.5em;font-weight:700;padding:.24em 1.6em;border:0;border-radius:.8em;background:#3CC13B;color:#fff;cursor:pointer;box-shadow:0 .16em 0 #23891f}
+.btn.alt{background:#2F6BFF;box-shadow:0 .16em 0 #1e44b0}
+.btn:focus-visible,.u:focus-visible,.nat:focus-visible{outline:.2em solid #FFD23F;outline-offset:.15em}
+#rot{display:none;position:fixed;inset:0;background:#0d1a2b;color:#fff;align-items:center;justify-content:center;text-align:center;font-size:20px;padding:30px;z-index:9}
+@media (orientation:portrait) and (pointer:coarse){#rot{display:flex}}
+@media (max-width:760px){#bar{gap:.3em}.u{width:4.9em;height:6em}.u .ic{font-size:1.5em}.u .nm{font-size:.66em}#econ{font-size:.9em}.cbtn{width:3.1em;height:2.7em}#cmd{gap:.2em}}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <canvas id="c" aria-label="Dummies Siege battlefield"></canvas>
+
+  <div id="hud">
+    <div class="panel" id="econ"><i class="coin-lg"></i><b id="gold">0</b><span id="pops">0/20</span><span id="army"></span></div>
+    <div class="panel" id="mana"><span class="ml">MANA</span><div class="track"><div class="fill" id="mFill"></div></div><b id="manaN">0</b></div>
+    <div class="panel" id="bars">
+      <div class="sbar p"><div class="lab"><span>Your dummy</span><span id="pHpT">100%</span></div><div class="track"><div class="fill" id="pHp"></div></div></div>
+      <div class="sbar e"><div class="lab"><span id="eHpT">100%</span><span>Enemy nation</span></div><div class="track"><div class="fill" id="eHp"></div></div></div>
+    </div>
+    <div id="hint"></div>
+  </div>
+
+  <div id="dock">
+    <div id="qstrip"></div>
+    <div id="cmd"></div>
+    <div id="bar"></div>
+  </div>
+
+  <div id="menu" class="ov"><div class="card">
+    <h1>WAR OF THE <span>DUMMIES</span></h1>
+    <p class="sub">Mine gold, build an army of floppy dummies, and <b>smash the enemy nation's dummy statue</b>.<br>Pick your enemy below.</p>
+    <div class="nations" id="nations"></div>
+    <button class="btn" id="play">INVADE!</button>
+  </div></div>
+
+  <div id="shop" class="ov" style="display:none"><div class="card">
+    <h2 style="font-size:2.2em">THE FORGE</h2>
+    <p class="sub" style="margin:.2em 0 .4em">Gold upgrades for this battle. They stay until the statue falls.</p>
+    <div class="row" id="upRow"></div>
+    <button class="btn alt" id="shopClose">BACK TO BATTLE</button>
+  </div></div>
+
+  <div id="over" class="ov" style="display:none"><div class="card">
+    <h2 id="oT">VICTORY!</h2>
+    <p class="sub" id="oS"></p>
+    <button class="btn" id="oNext">NEXT NATION</button>
+    <button class="btn alt" id="oMenu">MENU</button>
+  </div></div>
+</div></div>
+<div id="rot">🔄 Rotate your device to landscape to play</div>
+
+<script src="js/rig.js"></script>
+<script src="js/clips.js"></script>
+<script src="js/units.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

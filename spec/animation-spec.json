@@ -1,0 +1,2579 @@
+{
+  "source": "Stick War: Legacy 2026.1.2779 (com.maxgames.stickwarlegacy)",
+  "note": "Timing metadata only: clip names, durations, frame counts. No art, sprites or animation curves.",
+  "sample_rate_default": 60,
+  "rig_count": 16,
+  "clip_count": 370,
+  "rigs": {
+    "Pop": [
+      {
+        "clip": "in",
+        "fullName": "Pop-in",
+        "duration_s": 0.6667,
+        "frames": 40,
+        "fps": 60,
+        "kind": "other"
+      }
+    ],
+    "Zombie": [
+      {
+        "clip": "Attack1",
+        "fullName": "Zombie-Attack1",
+        "duration_s": 1,
+        "frames": 60,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Attack2",
+        "fullName": "Zombie-Attack2",
+        "duration_s": 2.5,
+        "frames": 150,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Attack3-Nolegs",
+        "fullName": "Zombie-Attack3-Nolegs",
+        "duration_s": 2.5,
+        "frames": 150,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Pounce",
+        "fullName": "Zombie-Pounce",
+        "duration_s": 1.5,
+        "frames": 90,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Pounce-Walk",
+        "fullName": "Zombie-Pounce-Walk",
+        "duration_s": 0.8667,
+        "frames": 52,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Stone-Attack1",
+        "fullName": "Zombie-Stone-Attack1",
+        "duration_s": 1.5,
+        "frames": 90,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Stone-Slam",
+        "fullName": "Zombie-Stone-Slam",
+        "duration_s": 2.5,
+        "frames": 150,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Stone-Swing",
+        "fullName": "Zombie-Stone-Swing",
+        "duration_s": 1.8667,
+        "frames": 112,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Death1",
+        "fullName": "Zombie-Death1",
+        "duration_s": 1.1667,
+        "frames": 70,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Death2",
+        "fullName": "Zombie-Death2",
+        "duration_s": 1.3333,
+        "frames": 80,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Deathinto-Crawl",
+        "fullName": "Zombie-Deathinto-Crawl",
+        "duration_s": 1.1667,
+        "frames": 70,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Generic-Fall",
+        "fullName": "Zombie-Generic-Fall",
+        "duration_s": 1.5,
+        "frames": 90,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Generic-Fall-Flip",
+        "fullName": "Zombie-Generic-Fall-Flip",
+        "duration_s": 1.5,
+        "frames": 90,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Generic-Fall-Long",
+        "fullName": "Zombie-Generic-Fall-Long",
+        "duration_s": 3,
+        "frames": 180,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Generic-Fall2",
+        "fullName": "Zombie-Generic-Fall2",
+        "duration_s": 1.5,
+        "frames": 90,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Headshot-Forward",
+        "fullName": "Zombie-Headshot-Forward",
+        "duration_s": 1.8667,
+        "frames": 112,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Headshot-Forward-Spear",
+        "fullName": "Zombie-Headshot-Forward-Spear",
+        "duration_s": 1.8667,
+        "frames": 112,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Rise-Up",
+        "fullName": "Zombie-Rise-Up",
+        "duration_s": 2.7333,
+        "frames": 164,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Rise-Up-Stand",
+        "fullName": "Zombie-Rise-Up-Stand",
+        "duration_s": 4.2667,
+        "frames": 256,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Idle",
+        "fullName": "Zombie-Idle",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "idle"
+      },
+      {
+        "clip": "Kai-Stand",
+        "fullName": "Zombie-Kai-Stand",
+        "duration_s": 3,
+        "frames": 180,
+        "fps": 60,
+        "kind": "idle"
+      },
+      {
+        "clip": "Stand",
+        "fullName": "Zombie-Stand",
+        "duration_s": 2.5,
+        "frames": 150,
+        "fps": 60,
+        "kind": "idle"
+      },
+      {
+        "clip": "Toxic-Stand-Nolegs",
+        "fullName": "Zombie-Toxic-Stand-Nolegs",
+        "duration_s": 2.5,
+        "frames": 150,
+        "fps": 60,
+        "kind": "idle"
+      },
+      {
+        "clip": "Crawl",
+        "fullName": "Zombie-Crawl",
+        "duration_s": 2.1,
+        "frames": 126,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Crawl-death",
+        "fullName": "Zombie-Crawl-death",
+        "duration_s": 1.7667,
+        "frames": 106,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Crawl-Hit-1",
+        "fullName": "Zombie-Crawl-Hit-1",
+        "duration_s": 0.6667,
+        "frames": 40,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Crawler-Attack1",
+        "fullName": "Zombie-Crawler-Attack1",
+        "duration_s": 1,
+        "frames": 60,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Crawler-Attack2",
+        "fullName": "Zombie-Crawler-Attack2",
+        "duration_s": 1,
+        "frames": 60,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Walk",
+        "fullName": "Zombie-Walk",
+        "duration_s": 2.5,
+        "frames": 150,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Walk2",
+        "fullName": "Zombie-Walk2",
+        "duration_s": 2.5,
+        "frames": 150,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Walk3",
+        "fullName": "Zombie-Walk3",
+        "duration_s": 5.2333,
+        "frames": 314,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Kai-Summon",
+        "fullName": "Zombie-Kai-Summon",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Kai-Walk2",
+        "fullName": "Zombie-Kai-Walk2",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Spearton-Attack1",
+        "fullName": "Zombie-Spearton-Attack1",
+        "duration_s": 1,
+        "frames": 60,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Spearton-Stand",
+        "fullName": "Zombie-Spearton-Stand",
+        "duration_s": 2.5,
+        "frames": 150,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Big-Hit-1",
+        "fullName": "Zombie-Big-Hit-1",
+        "duration_s": 0.7,
+        "frames": 42,
+        "fps": 60,
+        "kind": "react"
+      },
+      {
+        "clip": "Hit-Belly-1",
+        "fullName": "Zombie-Hit-Belly-1",
+        "duration_s": 0.6667,
+        "frames": 40,
+        "fps": 60,
+        "kind": "react"
+      },
+      {
+        "clip": "Small-Hit-1",
+        "fullName": "Zombie-Small-Hit-1",
+        "duration_s": 0.7,
+        "frames": 42,
+        "fps": 60,
+        "kind": "react"
+      },
+      {
+        "clip": "Small-Hit-2",
+        "fullName": "Zombie-Small-Hit-2",
+        "duration_s": 0.7,
+        "frames": 42,
+        "fps": 60,
+        "kind": "react"
+      }
+    ],
+    "Spearton": [
+      {
+        "clip": "Attack1",
+        "fullName": "Spearton-Attack1",
+        "duration_s": 1.6667,
+        "frames": 100,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Attack2",
+        "fullName": "Spearton-Attack2",
+        "duration_s": 1.6667,
+        "frames": 100,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Attack3",
+        "fullName": "Spearton-Attack3",
+        "duration_s": 1.6667,
+        "frames": 100,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Overhead",
+        "fullName": "Spearton-Overhead",
+        "duration_s": 1.6667,
+        "frames": 100,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Shield-Throw",
+        "fullName": "Spearton-Shield-Throw",
+        "duration_s": 3.4667,
+        "frames": 208,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Throw",
+        "fullName": "Spearton-Throw",
+        "duration_s": 2.5,
+        "frames": 150,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Throw",
+        "fullName": "Spearton-Throw",
+        "duration_s": 1.7333,
+        "frames": 104,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Stand1",
+        "fullName": "Spearton-Stand1",
+        "duration_s": 2.6667,
+        "frames": 160,
+        "fps": 60,
+        "kind": "idle"
+      },
+      {
+        "clip": "Jump",
+        "fullName": "Spearton-Jump",
+        "duration_s": 1.3333,
+        "frames": 80,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Run",
+        "fullName": "Spearton-Run",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Into-Stand1",
+        "fullName": "Spearton-Into-Stand1",
+        "duration_s": 1,
+        "frames": 60,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Into-Stand2",
+        "fullName": "Spearton-Into-Stand2",
+        "duration_s": 1,
+        "frames": 60,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Lifted",
+        "fullName": "Spearton-Lifted",
+        "duration_s": 16.6667,
+        "frames": 1000,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Pushup",
+        "fullName": "Spearton-Pushup",
+        "duration_s": 6.2333,
+        "frames": 374,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Block",
+        "fullName": "Spearton-Block",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "react"
+      },
+      {
+        "clip": "Block-Attack1",
+        "fullName": "Spearton-Block-Attack1",
+        "duration_s": 1.6667,
+        "frames": 100,
+        "fps": 60,
+        "kind": "react"
+      },
+      {
+        "clip": "Block-Attack2",
+        "fullName": "Spearton-Block-Attack2",
+        "duration_s": 1.6667,
+        "frames": 100,
+        "fps": 60,
+        "kind": "react"
+      },
+      {
+        "clip": "Block-Attack3",
+        "fullName": "Spearton-Block-Attack3",
+        "duration_s": 1.6667,
+        "frames": 100,
+        "fps": 60,
+        "kind": "react"
+      },
+      {
+        "clip": "Block-Crouch",
+        "fullName": "Spearton-Block-Crouch",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "react"
+      },
+      {
+        "clip": "Block-Walk",
+        "fullName": "Spearton-Block-Walk",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "react"
+      },
+      {
+        "clip": "Block2",
+        "fullName": "Spearton-Block2",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "react"
+      },
+      {
+        "clip": "Block3",
+        "fullName": "Spearton-Block3",
+        "duration_s": 60,
+        "frames": 3600,
+        "fps": 60,
+        "kind": "react"
+      },
+      {
+        "clip": "Block3",
+        "fullName": "Spearton-Block3",
+        "duration_s": 0.1667,
+        "frames": 10,
+        "fps": 60,
+        "kind": "react"
+      }
+    ],
+    "Swordwrath": [
+      {
+        "clip": "Attack1",
+        "fullName": "Swordwrath-Attack1",
+        "duration_s": 1.3333,
+        "frames": 80,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Attack2",
+        "fullName": "Swordwrath-Attack2",
+        "duration_s": 1.3333,
+        "frames": 80,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Neutral-Arms",
+        "fullName": "Swordwrath-Neutral-Arms",
+        "duration_s": 0.6667,
+        "frames": 40,
+        "fps": 60,
+        "kind": "idle"
+      },
+      {
+        "clip": "Stand1",
+        "fullName": "Swordwrath-Stand1",
+        "duration_s": 2.6667,
+        "frames": 160,
+        "fps": 60,
+        "kind": "idle"
+      },
+      {
+        "clip": "Stand2",
+        "fullName": "Swordwrath-Stand2",
+        "duration_s": 2.6667,
+        "frames": 160,
+        "fps": 60,
+        "kind": "idle"
+      },
+      {
+        "clip": "Stand3",
+        "fullName": "Swordwrath-Stand3",
+        "duration_s": 2.6667,
+        "frames": 160,
+        "fps": 60,
+        "kind": "idle"
+      },
+      {
+        "clip": "Jump",
+        "fullName": "Swordwrath-Jump",
+        "duration_s": 1.3333,
+        "frames": 80,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Jump2",
+        "fullName": "Swordwrath-Jump2",
+        "duration_s": 1.3333,
+        "frames": 80,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Run",
+        "fullName": "Swordwrath-Run",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Walk",
+        "fullName": "Swordwrath-Walk",
+        "duration_s": 1.6667,
+        "frames": 100,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Checksword",
+        "fullName": "Swordwrath-Checksword",
+        "duration_s": 4.5,
+        "frames": 270,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Cleansword",
+        "fullName": "Swordwrath-Cleansword",
+        "duration_s": 2.6667,
+        "frames": 160,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Flipsword",
+        "fullName": "Swordwrath-Flipsword",
+        "duration_s": 4.3333,
+        "frames": 260,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Leader",
+        "fullName": "Swordwrath-Leader",
+        "duration_s": 2.1667,
+        "frames": 130,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Pushup",
+        "fullName": "Swordwrath-Pushup",
+        "duration_s": 6.2333,
+        "frames": 374,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Pushup",
+        "fullName": "Swordwrath-Pushup",
+        "duration_s": 6.2667,
+        "frames": 376,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Pushup2",
+        "fullName": "Swordwrath-Pushup2",
+        "duration_s": 5.1333,
+        "frames": 308,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Sword-Spin",
+        "fullName": "Swordwrath-Sword-Spin",
+        "duration_s": 2.6667,
+        "frames": 160,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Block",
+        "fullName": "Swordwrath-Block",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "react"
+      }
+    ],
+    "Archidon": [
+      {
+        "clip": "Draw",
+        "fullName": "Archidon-Draw",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Draw-For-Intro",
+        "fullName": "Archidon-Draw-For-Intro",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Hold",
+        "fullName": "Archidon-Hold",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Reload",
+        "fullName": "Archidon-Reload",
+        "duration_s": 1.1667,
+        "frames": 70,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Death1",
+        "fullName": "Archidon-Death1",
+        "duration_s": 2.3667,
+        "frames": 142,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Death2",
+        "fullName": "Archidon-Death2",
+        "duration_s": 2.3333,
+        "frames": 140,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Stand1",
+        "fullName": "Archidon-Stand1",
+        "duration_s": 2.6667,
+        "frames": 160,
+        "fps": 60,
+        "kind": "idle"
+      },
+      {
+        "clip": "Run",
+        "fullName": "Archidon-Run",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Run-Intro",
+        "fullName": "Archidon-Run-Intro",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Walk",
+        "fullName": "Archidon-Walk",
+        "duration_s": 1.6667,
+        "frames": 100,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Walk2",
+        "fullName": "Archidon-Walk2",
+        "duration_s": 1.6667,
+        "frames": 100,
+        "fps": 60,
+        "kind": "move"
+      }
+    ],
+    "Magikill": [
+      {
+        "clip": "Spell1",
+        "fullName": "Magikill-Spell1",
+        "duration_s": 1.6667,
+        "frames": 100,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Spell2",
+        "fullName": "Magikill-Spell2",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Stand",
+        "fullName": "Magikill-Stand",
+        "duration_s": 2.6667,
+        "frames": 160,
+        "fps": 60,
+        "kind": "idle"
+      },
+      {
+        "clip": "Walk",
+        "fullName": "Magikill-Walk",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "move"
+      }
+    ],
+    "Miner": [
+      {
+        "clip": "Attack1",
+        "fullName": "Miner-Attack1",
+        "duration_s": 1,
+        "frames": 60,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Mine",
+        "fullName": "Miner-Mine",
+        "duration_s": 2.3333,
+        "frames": 140,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Stand1",
+        "fullName": "Miner-Stand1",
+        "duration_s": 2.6667,
+        "frames": 160,
+        "fps": 60,
+        "kind": "idle"
+      },
+      {
+        "clip": "Walk",
+        "fullName": "Miner-Walk",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "move"
+      }
+    ],
+    "Death": [
+      {
+        "clip": "Headshot",
+        "fullName": "Death-Headshot",
+        "duration_s": 2.0667,
+        "frames": 124,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Headshot",
+        "fullName": "Death-Headshot",
+        "duration_s": 2.1667,
+        "frames": 130,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Headshot-Forward",
+        "fullName": "Death-Headshot-Forward",
+        "duration_s": 2.4,
+        "frames": 144,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Headshot-Forward-Spear",
+        "fullName": "Death-Headshot-Forward-Spear",
+        "duration_s": 2.4,
+        "frames": 144,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Headshot-Spear",
+        "fullName": "Death-Headshot-Spear",
+        "duration_s": 2.0667,
+        "frames": 124,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Headshot-Spear",
+        "fullName": "Death-Headshot-Spear",
+        "duration_s": 2.1667,
+        "frames": 130,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Headshot-Spearton",
+        "fullName": "Death-Headshot-Spearton",
+        "duration_s": 2.1667,
+        "frames": 130,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Headshot-Spearton-Spear",
+        "fullName": "Death-Headshot-Spearton-Spear",
+        "duration_s": 2.1667,
+        "frames": 130,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Headshot2",
+        "fullName": "Death-Headshot2",
+        "duration_s": 1.5,
+        "frames": 90,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Headshot2-Spear",
+        "fullName": "Death-Headshot2-Spear",
+        "duration_s": 1.5,
+        "frames": 90,
+        "fps": 60,
+        "kind": "death"
+      }
+    ],
+    "Giant": [
+      {
+        "clip": "Attack",
+        "fullName": "Giant-Attack",
+        "duration_s": 3,
+        "frames": 180,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Attack2",
+        "fullName": "Giant-Attack2",
+        "duration_s": 4.2667,
+        "frames": 256,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Stomp",
+        "fullName": "Giant-Stomp",
+        "duration_s": 2.1333,
+        "frames": 128,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Death",
+        "fullName": "Giant-Death",
+        "duration_s": 4,
+        "frames": 240,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Stand",
+        "fullName": "Giant-Stand",
+        "duration_s": 4.6667,
+        "frames": 280,
+        "fps": 60,
+        "kind": "idle"
+      },
+      {
+        "clip": "Step-Down",
+        "fullName": "Giant-Step-Down",
+        "duration_s": 12,
+        "frames": 720,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Walk",
+        "fullName": "Giant-Walk",
+        "duration_s": 3,
+        "frames": 180,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Grabbng-Spearton",
+        "fullName": "Giant-Grabbng-Spearton",
+        "duration_s": 11.6333,
+        "frames": 698,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Rider-Attack",
+        "fullName": "Giant-Rider-Attack",
+        "duration_s": 3,
+        "frames": 180,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Rider-Death",
+        "fullName": "Giant-Rider-Death",
+        "duration_s": 4,
+        "frames": 240,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Rider-Stand",
+        "fullName": "Giant-Rider-Stand",
+        "duration_s": 4.6667,
+        "frames": 280,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Rider-Summon",
+        "fullName": "Giant-Rider-Summon",
+        "duration_s": 4.3333,
+        "frames": 260,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Rider-Walk1",
+        "fullName": "Giant-Rider-Walk1",
+        "duration_s": 2.8333,
+        "frames": 170,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Hit-Head-Back-1",
+        "fullName": "Giant-Hit-Head-Back-1",
+        "duration_s": 0.5667,
+        "frames": 34,
+        "fps": 60,
+        "kind": "react"
+      },
+      {
+        "clip": "Hit-Head-Back-2",
+        "fullName": "Giant-Hit-Head-Back-2",
+        "duration_s": 0.6,
+        "frames": 36,
+        "fps": 60,
+        "kind": "react"
+      },
+      {
+        "clip": "Hit-Head-Front-1",
+        "fullName": "Giant-Hit-Head-Front-1",
+        "duration_s": 0.7,
+        "frames": 42,
+        "fps": 60,
+        "kind": "react"
+      },
+      {
+        "clip": "Hit-Head-Front-2",
+        "fullName": "Giant-Hit-Head-Front-2",
+        "duration_s": 0.7333,
+        "frames": 44,
+        "fps": 60,
+        "kind": "react"
+      },
+      {
+        "clip": "Stunned",
+        "fullName": "Giant-Stunned",
+        "duration_s": 2.6667,
+        "frames": 160,
+        "fps": 60,
+        "kind": "react"
+      }
+    ],
+    "CastleArcher": [
+      {
+        "clip": "Sit",
+        "fullName": "CastleArcher-Sit",
+        "duration_s": 4.3333,
+        "frames": 260,
+        "fps": 60,
+        "kind": "other"
+      }
+    ],
+    "Control": [
+      {
+        "clip": "Unit1",
+        "fullName": "Control-Unit1",
+        "duration_s": 1.4667,
+        "frames": 88,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Unit2",
+        "fullName": "Control-Unit2",
+        "duration_s": 1.4667,
+        "frames": 88,
+        "fps": 60,
+        "kind": "other"
+      }
+    ],
+    "Hit": [
+      {
+        "clip": "Head-Butt",
+        "fullName": "Hit-Head-Butt",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Head-Butt2",
+        "fullName": "Hit-Head-Butt2",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Head-Back-Big-1",
+        "fullName": "Hit-Head-Back-Big-1",
+        "duration_s": 0.6,
+        "frames": 36,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Head-Back-Small-2",
+        "fullName": "Hit-Head-Back-Small-2",
+        "duration_s": 0.6,
+        "frames": 36,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Head-Front-Small-1",
+        "fullName": "Hit-Head-Front-Small-1",
+        "duration_s": 0.6,
+        "frames": 36,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Head-Front-Small-2",
+        "fullName": "Hit-Head-Front-Small-2",
+        "duration_s": 0.6,
+        "frames": 36,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Spearton-Block-1",
+        "fullName": "Hit-Spearton-Block-1",
+        "duration_s": 0.5667,
+        "frames": 34,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Spearton-Block-2",
+        "fullName": "Hit-Spearton-Block-2",
+        "duration_s": 0.5667,
+        "frames": 34,
+        "fps": 60,
+        "kind": "other"
+      },
+      {
+        "clip": "Mid-Back-Big-1",
+        "fullName": "Hit-Mid-Back-Big-1",
+        "duration_s": 0.5333,
+        "frames": 32,
+        "fps": 60,
+        "kind": "react"
+      },
+      {
+        "clip": "Mid-Back-Small-1",
+        "fullName": "Hit-Mid-Back-Small-1",
+        "duration_s": 0.5333,
+        "frames": 32,
+        "fps": 60,
+        "kind": "react"
+      },
+      {
+        "clip": "Mid-Front-Big-1",
+        "fullName": "Hit-Mid-Front-Big-1",
+        "duration_s": 0.6333,
+        "frames": 38,
+        "fps": 60,
+        "kind": "react"
+      },
+      {
+        "clip": "Mid-Front-Small-1",
+        "fullName": "Hit-Mid-Front-Small-1",
+        "duration_s": 0.6,
+        "frames": 36,
+        "fps": 60,
+        "kind": "react"
+      }
+    ],
+    "Generic": [
+      {
+        "clip": "Fallback",
+        "fullName": "Generic-Fallback",
+        "duration_s": 2.4,
+        "frames": 144,
+        "fps": 60,
+        "kind": "death"
+      }
+    ],
+    "Eclipsor": [
+      {
+        "clip": "Draw",
+        "fullName": "Eclipsor-Draw",
+        "duration_s": 2,
+        "frames": 120,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Hold",
+        "fullName": "Eclipsor-Hold",
+        "duration_s": 2.6667,
+        "frames": 160,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Reload",
+        "fullName": "Eclipsor-Reload",
+        "duration_s": 1.1667,
+        "frames": 70,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Stand",
+        "fullName": "Eclipsor-Stand",
+        "duration_s": 2.6667,
+        "frames": 160,
+        "fps": 60,
+        "kind": "idle"
+      },
+      {
+        "clip": "Flap",
+        "fullName": "Eclipsor-Flap",
+        "duration_s": 0.9333,
+        "frames": 56,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Flap-ref",
+        "fullName": "Eclipsor-Flap-ref",
+        "duration_s": 1.1,
+        "frames": 66,
+        "fps": 60,
+        "kind": "move"
+      },
+      {
+        "clip": "Run",
+        "fullName": "Eclipsor-Run",
+        "duration_s": 2.6667,
+        "frames": 160,
+        "fps": 60,
+        "kind": "move"
+      }
+    ],
+    "King": [
+      {
+        "clip": "Attack-1",
+        "fullName": "King-Attack-1",
+        "duration_s": 1,
+        "frames": 60,
+        "fps": 60,
+        "kind": "attack"
+      },
+      {
+        "clip": "Death-1",
+        "fullName": "King-Death-1",
+        "duration_s": 3.3333,
+        "frames": 200,
+        "fps": 60,
+        "kind": "death"
+      },
+      {
+        "clip": "Stand",
+        "fullName": "King-Stand",
+        "duration_s": 4,
+        "frames": 240,
+        "fps": 60,
+        "kind": "idle"
+      },
+      {
+        "clip": "Stand2",
+        "fullName": "King-Stand2",
+        "duration_s": 2.6667,
+        "frames": 160,
+        "fps": 60,
+        "kind": "idle"
+      },
+      {
+        "clip": "Stand3",
+        "fullName": "King-Stand3",
+        "duration_s": 2.6667,
+        "frames": 160,
+        "fps": 60,
+        "kind": "idle"
+      }
+    ],
+    "lightning": [
+      {
+        "clip": "hit",
+        "fullName": "lightning-hit",
+        "duration_s": 0.9,
+        "frames": 54,
+        "fps": 60,
+        "kind": "react"
+      }
+    ]
+  },
+  "non_rig_clips": [
+    {
+      "name": "Animation01",
+      "duration_s": 4.5833,
+      "frames": 275,
+      "fps": 60
+    },
+    {
+      "name": "07 Clouds 2 Movement",
+      "duration_s": 420,
+      "frames": 5040,
+      "fps": 12
+    },
+    {
+      "name": "09 Clouds 1 Movement",
+      "duration_s": 1400,
+      "frames": 16800,
+      "fps": 12
+    },
+    {
+      "name": "EndBoss2",
+      "duration_s": 0.0833,
+      "frames": 5,
+      "fps": 60
+    },
+    {
+      "name": "09 Clouds 2 Movement",
+      "duration_s": 1400,
+      "frames": 16800,
+      "fps": 12
+    },
+    {
+      "name": "EndBoss",
+      "duration_s": 0.0833,
+      "frames": 5,
+      "fps": 60
+    },
+    {
+      "name": "07 Clouds 1 Movement",
+      "duration_s": 420,
+      "frames": 5040,
+      "fps": 12
+    },
+    {
+      "name": "07 Clouds 3 Movement",
+      "duration_s": 420,
+      "frames": 5040,
+      "fps": 12
+    },
+    {
+      "name": "StatueDeath",
+      "duration_s": 3,
+      "frames": 180,
+      "fps": 60
+    },
+    {
+      "name": "animation",
+      "duration_s": 6.6666,
+      "frames": 400,
+      "fps": 60
+    },
+    {
+      "name": "MagikillExplosion",
+      "duration_s": 3.3333,
+      "frames": 200,
+      "fps": 60
+    },
+    {
+      "name": "MinerTip",
+      "duration_s": 4,
+      "frames": 240,
+      "fps": 60
+    },
+    {
+      "name": "Arrow",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "Button",
+      "duration_s": 3.3333,
+      "frames": 200,
+      "fps": 60
+    },
+    {
+      "name": "StartHerePulse",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "Joystick",
+      "duration_s": 6,
+      "frames": 360,
+      "fps": 60
+    },
+    {
+      "name": "CastleArcherStep2",
+      "duration_s": 5,
+      "frames": 300,
+      "fps": 60
+    },
+    {
+      "name": "Drag",
+      "duration_s": 3.3333,
+      "frames": 200,
+      "fps": 60
+    },
+    {
+      "name": "CastleArcherStep1",
+      "duration_s": 4,
+      "frames": 240,
+      "fps": 60
+    },
+    {
+      "name": "Poison",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "Tutorial",
+      "duration_s": 1.2333,
+      "frames": 74,
+      "fps": 60
+    },
+    {
+      "name": "Aim&Fire",
+      "duration_s": 4,
+      "frames": 240,
+      "fps": 60
+    },
+    {
+      "name": "ThrowSpear",
+      "duration_s": 4,
+      "frames": 240,
+      "fps": 60
+    },
+    {
+      "name": "JumpAttackCoolDown",
+      "duration_s": 4,
+      "frames": 240,
+      "fps": 60
+    },
+    {
+      "name": "PulseAttention",
+      "duration_s": 1.5,
+      "frames": 90,
+      "fps": 60
+    },
+    {
+      "name": "TowerPower",
+      "duration_s": 0.6667,
+      "frames": 40,
+      "fps": 60
+    },
+    {
+      "name": "CreditReal",
+      "duration_s": 90,
+      "frames": 90,
+      "fps": 1
+    },
+    {
+      "name": "SalvageFly",
+      "duration_s": 0.55,
+      "frames": 33,
+      "fps": 60
+    },
+    {
+      "name": "SalvageHover",
+      "duration_s": 1.6833,
+      "frames": 101,
+      "fps": 60
+    },
+    {
+      "name": "MericDeath",
+      "duration_s": 2.0667,
+      "frames": 31,
+      "fps": 15
+    },
+    {
+      "name": "GoldIncome",
+      "duration_s": 2.9167,
+      "frames": 175,
+      "fps": 60
+    },
+    {
+      "name": "HealAnimation",
+      "duration_s": 2.8333,
+      "frames": 85,
+      "fps": 30
+    },
+    {
+      "name": "LazerPulse",
+      "duration_s": 0.1667,
+      "frames": 10,
+      "fps": 60
+    },
+    {
+      "name": "BlockTick",
+      "duration_s": 0.65,
+      "frames": 39,
+      "fps": 60
+    },
+    {
+      "name": "Blood",
+      "duration_s": 0.6667,
+      "frames": 8,
+      "fps": 12
+    },
+    {
+      "name": "MissionPopin6",
+      "duration_s": 5.2,
+      "frames": 312,
+      "fps": 60
+    },
+    {
+      "name": "MissionsPopin1",
+      "duration_s": 1.25,
+      "frames": 75,
+      "fps": 60
+    },
+    {
+      "name": "MissionPopin5",
+      "duration_s": 3.2333,
+      "frames": 194,
+      "fps": 60
+    },
+    {
+      "name": "Unlock",
+      "duration_s": 3,
+      "frames": 180,
+      "fps": 60
+    },
+    {
+      "name": "MissionPopin4",
+      "duration_s": 3.2333,
+      "frames": 194,
+      "fps": 60
+    },
+    {
+      "name": "StartMissionsPopin",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "MissionsHide2",
+      "duration_s": 0.9167,
+      "frames": 55,
+      "fps": 60
+    },
+    {
+      "name": "MissionsPopin2",
+      "duration_s": 1.25,
+      "frames": 75,
+      "fps": 60
+    },
+    {
+      "name": "Normal",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "MissionsHide",
+      "duration_s": 0.25,
+      "frames": 15,
+      "fps": 60
+    },
+    {
+      "name": "MonthSagaPanel",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "MissionsPopin3",
+      "duration_s": 3.2333,
+      "frames": 194,
+      "fps": 60
+    },
+    {
+      "name": "PulsePointing",
+      "duration_s": 0.8,
+      "frames": 48,
+      "fps": 60
+    },
+    {
+      "name": "Done",
+      "duration_s": 1.3,
+      "frames": 78,
+      "fps": 60
+    },
+    {
+      "name": "LoadingSpinWaitingInsideAnimator",
+      "duration_s": 1.0833,
+      "frames": 65,
+      "fps": 60
+    },
+    {
+      "name": "DoneBlack",
+      "duration_s": 0.2667,
+      "frames": 16,
+      "fps": 60
+    },
+    {
+      "name": "Disabled",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "Pressed",
+      "duration_s": 0.0167,
+      "frames": 1,
+      "fps": 60
+    },
+    {
+      "name": "Highlighted",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "Selected",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "LoadingScreen",
+      "duration_s": 1.1,
+      "frames": 66,
+      "fps": 60
+    },
+    {
+      "name": "LoadingScreenBlack",
+      "duration_s": 3.7167,
+      "frames": 223,
+      "fps": 60
+    },
+    {
+      "name": "GemPulse",
+      "duration_s": 0.75,
+      "frames": 45,
+      "fps": 60
+    },
+    {
+      "name": "Highlight",
+      "duration_s": 14.35,
+      "frames": 861,
+      "fps": 60
+    },
+    {
+      "name": "GemPulseDefault",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "Orb",
+      "duration_s": 2,
+      "frames": 120,
+      "fps": 60
+    },
+    {
+      "name": "ItemArrive",
+      "duration_s": 0.3167,
+      "frames": 19,
+      "fps": 60
+    },
+    {
+      "name": "SelectedOrbStart",
+      "duration_s": 0.2667,
+      "frames": 16,
+      "fps": 60
+    },
+    {
+      "name": "Highlighted",
+      "duration_s": 60,
+      "frames": 3600,
+      "fps": 60
+    },
+    {
+      "name": "Pressed",
+      "duration_s": 0.1,
+      "frames": 6,
+      "fps": 60
+    },
+    {
+      "name": "Normal",
+      "duration_s": 60,
+      "frames": 3600,
+      "fps": 60
+    },
+    {
+      "name": "Disabled",
+      "duration_s": 60,
+      "frames": 3600,
+      "fps": 60
+    },
+    {
+      "name": "OpenLootBox5",
+      "duration_s": 9.65,
+      "frames": 579,
+      "fps": 60
+    },
+    {
+      "name": "Appear",
+      "duration_s": 0.35,
+      "frames": 21,
+      "fps": 60
+    },
+    {
+      "name": "DefaultChest",
+      "duration_s": 60,
+      "frames": 3600,
+      "fps": 60
+    },
+    {
+      "name": "StorePulse",
+      "duration_s": 2.85,
+      "frames": 171,
+      "fps": 60
+    },
+    {
+      "name": "BoughtItem",
+      "duration_s": 0.2833,
+      "frames": 17,
+      "fps": 60
+    },
+    {
+      "name": "NormalInventoryCount",
+      "duration_s": 60,
+      "frames": 3600,
+      "fps": 60
+    },
+    {
+      "name": "ShopEnterAnimation",
+      "duration_s": 0.8167,
+      "frames": 49,
+      "fps": 60
+    },
+    {
+      "name": "OpenLootBoxAnimator",
+      "duration_s": 9.25,
+      "frames": 555,
+      "fps": 60
+    },
+    {
+      "name": "Pulse",
+      "duration_s": 1.05,
+      "frames": 21,
+      "fps": 20
+    },
+    {
+      "name": "ChangeChest",
+      "duration_s": 0.8667,
+      "frames": 52,
+      "fps": 60
+    },
+    {
+      "name": "Rotate",
+      "duration_s": 0.5,
+      "frames": 30,
+      "fps": 60
+    },
+    {
+      "name": "resting",
+      "duration_s": 60,
+      "frames": 3600,
+      "fps": 60
+    },
+    {
+      "name": "Select",
+      "duration_s": 0.7333,
+      "frames": 44,
+      "fps": 60
+    },
+    {
+      "name": "PauseMenuFadeIn",
+      "duration_s": 0.7,
+      "frames": 42,
+      "fps": 60
+    },
+    {
+      "name": "Pulsing",
+      "duration_s": 1.925,
+      "frames": 231,
+      "fps": 120
+    },
+    {
+      "name": "Normal",
+      "duration_s": 0.0333,
+      "frames": 2,
+      "fps": 60
+    },
+    {
+      "name": "Pressed",
+      "duration_s": 60,
+      "frames": 3600,
+      "fps": 60
+    },
+    {
+      "name": "SelectItemPanel",
+      "duration_s": 60,
+      "frames": 3600,
+      "fps": 60
+    },
+    {
+      "name": "Selected",
+      "duration_s": 0.3333,
+      "frames": 20,
+      "fps": 60
+    },
+    {
+      "name": "MainMenuAnimateIn",
+      "duration_s": 1.4667,
+      "frames": 88,
+      "fps": 60
+    },
+    {
+      "name": "LoginStreakPulse",
+      "duration_s": 2.25,
+      "frames": 135,
+      "fps": 60
+    },
+    {
+      "name": "ExitDifficultySelect",
+      "duration_s": 0.0833,
+      "frames": 5,
+      "fps": 60
+    },
+    {
+      "name": "ConfirmDeletion",
+      "duration_s": 0.8,
+      "frames": 48,
+      "fps": 60
+    },
+    {
+      "name": "PlayMenuAnimateIn",
+      "duration_s": 2.0167,
+      "frames": 121,
+      "fps": 60
+    },
+    {
+      "name": "SaveSlotsExit",
+      "duration_s": 0.0833,
+      "frames": 5,
+      "fps": 60
+    },
+    {
+      "name": "LoginStreakIdle",
+      "duration_s": 60,
+      "frames": 3600,
+      "fps": 60
+    },
+    {
+      "name": "Normal",
+      "duration_s": 0.1667,
+      "frames": 10,
+      "fps": 60
+    },
+    {
+      "name": "Pressed",
+      "duration_s": 0.05,
+      "frames": 3,
+      "fps": 60
+    },
+    {
+      "name": "EnterDifficultySelect",
+      "duration_s": 0.1833,
+      "frames": 11,
+      "fps": 60
+    },
+    {
+      "name": "MainMenuAnimateOut",
+      "duration_s": 0.15,
+      "frames": 9,
+      "fps": 60
+    },
+    {
+      "name": "NormalInner",
+      "duration_s": 0.1667,
+      "frames": 10,
+      "fps": 60
+    },
+    {
+      "name": "PlayMenuAnimateOut",
+      "duration_s": 0.25,
+      "frames": 15,
+      "fps": 60
+    },
+    {
+      "name": "In",
+      "duration_s": 0.2,
+      "frames": 12,
+      "fps": 60
+    },
+    {
+      "name": "Out",
+      "duration_s": 0.0333,
+      "frames": 2,
+      "fps": 60
+    },
+    {
+      "name": "SaveSlotsEnter",
+      "duration_s": 1.0167,
+      "frames": 61,
+      "fps": 60
+    },
+    {
+      "name": "PressedInner",
+      "duration_s": 0.1667,
+      "frames": 10,
+      "fps": 60
+    },
+    {
+      "name": "DisabledInner",
+      "duration_s": 60,
+      "frames": 3600,
+      "fps": 60
+    },
+    {
+      "name": "Pulse",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "LevelObjective",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "JumpAttack",
+      "duration_s": 4,
+      "frames": 240,
+      "fps": 60
+    },
+    {
+      "name": "NotEnoughGold",
+      "duration_s": 0.8,
+      "frames": 120,
+      "fps": 150
+    },
+    {
+      "name": "Visible",
+      "duration_s": 0.3333,
+      "frames": 20,
+      "fps": 60
+    },
+    {
+      "name": "TutorialArrow",
+      "duration_s": 0.6667,
+      "frames": 20,
+      "fps": 30
+    },
+    {
+      "name": "ArchidonAimExampleAnimation",
+      "duration_s": 3.6167,
+      "frames": 217,
+      "fps": 60
+    },
+    {
+      "name": "SwipeEffect",
+      "duration_s": 1.5,
+      "frames": 90,
+      "fps": 60
+    },
+    {
+      "name": "Normal",
+      "duration_s": 1.2833,
+      "frames": 77,
+      "fps": 60
+    },
+    {
+      "name": "Pressed",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "Show",
+      "duration_s": 0.1167,
+      "frames": 7,
+      "fps": 60
+    },
+    {
+      "name": "TextVictory",
+      "duration_s": 2.0008,
+      "frames": 24,
+      "fps": 12
+    },
+    {
+      "name": "UnitUnlocked",
+      "duration_s": 4,
+      "frames": 240,
+      "fps": 60
+    },
+    {
+      "name": "NoItemsLeftShopBlink",
+      "duration_s": 0.75,
+      "frames": 45,
+      "fps": 60
+    },
+    {
+      "name": "Initial",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "ItemActivated",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "UnitSelected",
+      "duration_s": 0.1,
+      "frames": 6,
+      "fps": 60
+    },
+    {
+      "name": "NormalShopButton",
+      "duration_s": 60,
+      "frames": 3600,
+      "fps": 60
+    },
+    {
+      "name": "TapPrompt",
+      "duration_s": 0.3333,
+      "frames": 20,
+      "fps": 60
+    },
+    {
+      "name": "StarsBursting",
+      "duration_s": 0.4167,
+      "frames": 25,
+      "fps": 60
+    },
+    {
+      "name": "NotVisible",
+      "duration_s": 0.3333,
+      "frames": 20,
+      "fps": 60
+    },
+    {
+      "name": "Unlocking",
+      "duration_s": 3,
+      "frames": 180,
+      "fps": 60
+    },
+    {
+      "name": "Hide",
+      "duration_s": 0.0833,
+      "frames": 5,
+      "fps": 60
+    },
+    {
+      "name": "DoesHaveTotalPlayTime",
+      "duration_s": 60,
+      "frames": 3600,
+      "fps": 60
+    },
+    {
+      "name": "NoTotalPlayTime",
+      "duration_s": 60,
+      "frames": 3600,
+      "fps": 60
+    },
+    {
+      "name": "CampGlow",
+      "duration_s": 1.3333,
+      "frames": 80,
+      "fps": 60
+    },
+    {
+      "name": "ShopGlow",
+      "duration_s": 0.5,
+      "frames": 30,
+      "fps": 60
+    },
+    {
+      "name": "ShopZoom",
+      "duration_s": 0.1667,
+      "frames": 10,
+      "fps": 60
+    },
+    {
+      "name": "UnitBackgroundWalking",
+      "duration_s": 32.3333,
+      "frames": 97,
+      "fps": 3
+    },
+    {
+      "name": "Disabled",
+      "duration_s": 4,
+      "frames": 240,
+      "fps": 60
+    },
+    {
+      "name": "UnitInBackgroundBackwards",
+      "duration_s": 30,
+      "frames": 90,
+      "fps": 3
+    },
+    {
+      "name": "FullyUpgraded",
+      "duration_s": 1.5,
+      "frames": 90,
+      "fps": 60
+    },
+    {
+      "name": "FlagArrived",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "CloudsRight",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "FlagTravel",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "FlagStopped",
+      "duration_s": 3.5,
+      "frames": 210,
+      "fps": 60
+    },
+    {
+      "name": "Neutral",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "Dot",
+      "duration_s": 0.25,
+      "frames": 3,
+      "fps": 12
+    },
+    {
+      "name": "Pulse",
+      "duration_s": 2,
+      "frames": 120,
+      "fps": 60
+    },
+    {
+      "name": "Map_Waves",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "Unlocked",
+      "duration_s": 2.2833,
+      "frames": 137,
+      "fps": 60
+    },
+    {
+      "name": "CloudsLeft",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "Scene4",
+      "duration_s": 8,
+      "frames": 480,
+      "fps": 60
+    },
+    {
+      "name": "Scene7",
+      "duration_s": 28,
+      "frames": 1680,
+      "fps": 60
+    },
+    {
+      "name": "Scene2",
+      "duration_s": 17,
+      "frames": 1020,
+      "fps": 60
+    },
+    {
+      "name": "Scene1",
+      "duration_s": 5.95,
+      "frames": 357,
+      "fps": 60
+    },
+    {
+      "name": "Scene5",
+      "duration_s": 4,
+      "frames": 240,
+      "fps": 60
+    },
+    {
+      "name": "Scene8",
+      "duration_s": 17.0167,
+      "frames": 1021,
+      "fps": 60
+    },
+    {
+      "name": "Scene3",
+      "duration_s": 13,
+      "frames": 780,
+      "fps": 60
+    },
+    {
+      "name": "SceneRough",
+      "duration_s": 57.35,
+      "frames": 3441,
+      "fps": 60
+    },
+    {
+      "name": "CSubs",
+      "duration_s": 60.45,
+      "frames": 3627,
+      "fps": 60
+    },
+    {
+      "name": "Scene4a",
+      "duration_s": 14,
+      "frames": 840,
+      "fps": 60
+    },
+    {
+      "name": "Scene6",
+      "duration_s": 21,
+      "frames": 1260,
+      "fps": 60
+    },
+    {
+      "name": "Subs",
+      "duration_s": 114,
+      "frames": 6840,
+      "fps": 60
+    },
+    {
+      "name": "FadeInLeaderBoardEndlessDeads",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "Pulsing",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "Trees",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "DeadsCrowd",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "EndlessDeadsPlaySceneStart",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "ForegroundArm2",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "ForegroundArm1",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "ComicSinglePanelAnimation",
+      "duration_s": 65.8333,
+      "frames": 1580,
+      "fps": 24
+    },
+    {
+      "name": "SagaMenuStart",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "MissionCardStart",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "SelectedMissionPulse",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "FutureWeekMissionPanel",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "MissionMapCloud",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "TabActive",
+      "duration_s": 0.6667,
+      "frames": 40,
+      "fps": 60
+    },
+    {
+      "name": "ShakeTree",
+      "duration_s": 1.1333,
+      "frames": 68,
+      "fps": 60
+    },
+    {
+      "name": "NormalTree",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "TabInactive",
+      "duration_s": 0.65,
+      "frames": 39,
+      "fps": 60
+    },
+    {
+      "name": "LadderEliminated",
+      "duration_s": 1.55,
+      "frames": 93,
+      "fps": 60
+    },
+    {
+      "name": "TournamentModeStart",
+      "duration_s": 1.1,
+      "frames": 66,
+      "fps": 60
+    },
+    {
+      "name": "TournamentBoardSkipStart",
+      "duration_s": 0.4167,
+      "frames": 25,
+      "fps": 60
+    },
+    {
+      "name": "Loss",
+      "duration_s": 4.2333,
+      "frames": 254,
+      "fps": 60
+    },
+    {
+      "name": "TournamentBoardSkipExit",
+      "duration_s": 2,
+      "frames": 120,
+      "fps": 60
+    },
+    {
+      "name": "LadderProgress",
+      "duration_s": 0.9667,
+      "frames": 58,
+      "fps": 60
+    },
+    {
+      "name": "VsScreenPlay",
+      "duration_s": 3,
+      "frames": 180,
+      "fps": 60
+    },
+    {
+      "name": "VsScreenStart",
+      "duration_s": 3.0833,
+      "frames": 185,
+      "fps": 60
+    },
+    {
+      "name": "TournamentBoardNextMatch",
+      "duration_s": 0.75,
+      "frames": 45,
+      "fps": 60
+    },
+    {
+      "name": "LadderNextRoundToBeUnvailed",
+      "duration_s": 0.3333,
+      "frames": 20,
+      "fps": 60
+    },
+    {
+      "name": "LadderNormal",
+      "duration_s": 0.2667,
+      "frames": 16,
+      "fps": 60
+    },
+    {
+      "name": "TournamentBoardIdle",
+      "duration_s": 4,
+      "frames": 240,
+      "fps": 60
+    },
+    {
+      "name": "LadderHighlight",
+      "duration_s": 4,
+      "frames": 240,
+      "fps": 60
+    },
+    {
+      "name": "TournamentBoardStart",
+      "duration_s": 0.75,
+      "frames": 45,
+      "fps": 60
+    },
+    {
+      "name": "VsScreenCancel",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "VsScreenIdle",
+      "duration_s": 3,
+      "frames": 180,
+      "fps": 60
+    },
+    {
+      "name": "TournamentBoardCollapse",
+      "duration_s": 0.6667,
+      "frames": 40,
+      "fps": 60
+    },
+    {
+      "name": "hide",
+      "duration_s": 0.4667,
+      "frames": 28,
+      "fps": 60
+    },
+    {
+      "name": "Popup",
+      "duration_s": 0.5667,
+      "frames": 34,
+      "fps": 60
+    },
+    {
+      "name": "FadeIn",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "CloudMovement5",
+      "duration_s": 180,
+      "frames": 10800,
+      "fps": 60
+    },
+    {
+      "name": "CloudMovement2",
+      "duration_s": 159.7333,
+      "frames": 9584,
+      "fps": 60
+    },
+    {
+      "name": "CloudMovement3",
+      "duration_s": 120,
+      "frames": 7200,
+      "fps": 60
+    },
+    {
+      "name": "CloudMovement4",
+      "duration_s": 140,
+      "frames": 8400,
+      "fps": 60
+    },
+    {
+      "name": "invisible",
+      "duration_s": 60,
+      "frames": 3600,
+      "fps": 60
+    },
+    {
+      "name": "PressedRoot",
+      "duration_s": 60,
+      "frames": 3600,
+      "fps": 60
+    },
+    {
+      "name": "CloudMovement1",
+      "duration_s": 180,
+      "frames": 10800,
+      "fps": 60
+    },
+    {
+      "name": "AwardStar",
+      "duration_s": 0.35,
+      "frames": 21,
+      "fps": 60
+    },
+    {
+      "name": "ChestAnimation",
+      "duration_s": 2.3,
+      "frames": 138,
+      "fps": 60
+    },
+    {
+      "name": "Death2",
+      "duration_s": 2.3333,
+      "frames": 140,
+      "fps": 60
+    },
+    {
+      "name": "Death1",
+      "duration_s": 2.3667,
+      "frames": 142,
+      "fps": 60
+    },
+    {
+      "name": "GemPanelPopin",
+      "duration_s": 0.1667,
+      "frames": 10,
+      "fps": 60
+    },
+    {
+      "name": "GemPanelIdle",
+      "duration_s": 0.1667,
+      "frames": 10,
+      "fps": 60
+    },
+    {
+      "name": "Cheering",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    },
+    {
+      "name": "Play_Trumpet",
+      "duration_s": 1.9667,
+      "frames": 118,
+      "fps": 60
+    },
+    {
+      "name": "Play_Trumpet2",
+      "duration_s": 1.9667,
+      "frames": 118,
+      "fps": 60
+    },
+    {
+      "name": "InfoMessage",
+      "duration_s": 1,
+      "frames": 60,
+      "fps": 60
+    }
+  ]
+}
