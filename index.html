@@ -29,7 +29,7 @@ canvas{width:100%;height:100%;display:block}
 #mini{position:absolute;left:50%;top:3.5em;transform:translateX(-50%);width:min(33.4em,56vw);height:2.6em;pointer-events:auto;cursor:pointer;touch-action:none;background:rgba(24,18,10,.6);border:.14em solid rgba(255,210,63,.55);border-radius:.5em}
 #hint{position:absolute;left:50%;top:6.8em;transform:translateX(-50%);color:#fff;background:rgba(20,16,8,.7);padding:.35em 1em;border-radius:1em;font-size:.95em;opacity:0;transition:opacity .4s}
 #hint.show{opacity:1}
-#mute{position:absolute;left:.9em;top:6.4em;pointer-events:auto;width:2.4em;height:2.4em;border-radius:50%;border:.15em solid rgba(255,210,63,.55);background:rgba(24,18,10,.72);color:#ffe9b0;font-size:1em;cursor:pointer;padding:0}
+#mute{position:absolute;left:.9em;top:3.7em;pointer-events:auto;width:2.4em;height:2.4em;border-radius:50%;border:.15em solid rgba(255,210,63,.55);background:rgba(24,18,10,.72);color:#ffe9b0;font-size:1em;cursor:pointer;padding:0}
 
 /* ---------- build bar ---------- */
 #dock{position:absolute;left:50%;bottom:.5em;transform:translateX(-50%);display:none;flex-direction:column;gap:.35em;align-items:center;pointer-events:none;max-width:96vw}
@@ -54,10 +54,6 @@ canvas{width:100%;height:100%;display:block}
 .qi:hover{filter:brightness(1.1)}
 .u .badge{position:absolute;top:.12em;right:.25em;font-size:.62em;font-weight:700;background:#2F6BFF;color:#fff;border-radius:.4em;padding:0 .28em}
 .u .auto{position:absolute;bottom:.15em;right:.25em;font-size:.56em;font-weight:700;color:#23891f;letter-spacing:.02em}
-#mana{left:.9em;top:3.7em;font-size:.9em;gap:.45em}
-#mana .ml{font-size:.72em;letter-spacing:.1em;opacity:.85}
-#mana .track{width:8.5em;height:.7em;background:rgba(10,14,24,.75);border-radius:.5em;overflow:hidden;border:.1em solid rgba(255,255,255,.25)}
-#mana .fill{height:100%;width:100%;background:linear-gradient(90deg,#a855f7,#38bdf8)}
 #army{opacity:.8;font-weight:500}
 #shop .row{display:flex;gap:.7em;margin:.5em 0 1em;flex-wrap:wrap}
 .up{flex:1 1 12em;background:#f7e2a8;border:.18em solid #3b2a14;border-radius:.8em;padding:.5em .7em;text-align:left;font:inherit;color:#3b2a14;cursor:pointer}
@@ -96,20 +92,16 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
 .nat small{display:block;font-size:.62em;font-weight:700;line-height:1.1;margin-top:.15em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nat.on{background:#ffd86b;outline:.22em solid #2F6BFF}
 .nat.done::after{content:"✓";position:absolute;top:-.3em;right:-.3em;background:#3CC13B;color:#fff;border-radius:50%;width:1.2em;height:1.2em;font-size:.9em;line-height:1.2em}
+.diff{display:flex;gap:.4em;justify-content:center;margin:-.3em 0 1em}
+.dbtn{font:inherit;font-weight:700;font-size:.95em;padding:.25em 1em;border:.18em solid #3b2a14;border-radius:.7em;background:#f7e2a8;color:#3b2a14;cursor:pointer}
+.dbtn.on{background:#3b2a14;color:#ffd23f}
 .btn{font:inherit;font-size:1.5em;font-weight:700;padding:.24em 1.6em;border:0;border-radius:.8em;background:#3CC13B;color:#fff;cursor:pointer;box-shadow:0 .16em 0 #23891f}
 .btn.alt{background:#2F6BFF;box-shadow:0 .16em 0 #1e44b0}
 .btn:focus-visible,.u:focus-visible,.nat:focus-visible{outline:.2em solid #FFD23F;outline-offset:.15em}
 #rot{display:none;position:fixed;inset:0;background:#0d1a2b;color:#fff;align-items:center;justify-content:center;text-align:center;font-size:20px;padding:30px;z-index:9}
 @media (orientation:portrait) and (pointer:coarse){#rot{display:flex}}
 @media (max-width:760px){#bar{gap:.3em}.u{width:4.9em;height:6em}.u .ic{font-size:1.5em}.u .nm{font-size:.66em}#econ{font-size:.9em}.cbtn{width:3.1em;height:2.7em}#cmd{gap:.2em}}
-#pad{position:fixed;left:0;right:0;bottom:calc(var(--dockh,9em) + .6em);display:none;justify-content:space-between;padding:0 max(14px,env(safe-area-inset-left));pointer-events:none;z-index:6}
-body.ctrl #pad{display:flex}
-@media (pointer:fine){body.ctrl #pad{display:none}}
-#pad .grp{display:flex;gap:.6em;pointer-events:auto}
-#pad button{width:4.2em;height:4.2em;border-radius:50%;border:3px solid rgba(255,255,255,.85);background:rgba(20,24,40,.55);color:#fff;font-size:1.15em;font-weight:900;touch-action:none;user-select:none;-webkit-user-select:none}
-#pad button.down{background:rgba(255,210,63,.75);color:#222}
-#pad button.x{width:2.8em;height:2.8em;align-self:flex-start;font-size:.95em}
-</style>
+@media (pointer:fine){</style>
 </head>
 <body>
 <div id="wrap"><div id="stage">
@@ -117,7 +109,6 @@ body.ctrl #pad{display:flex}
 
   <div id="hud">
     <div class="panel" id="econ"><i class="coin-lg"></i><b id="gold">0</b><span class="gem">💎<b id="gems">0</b></span><span id="pops">0/20</span><span id="army"></span></div>
-    <div class="panel" id="mana"><span class="ml">MANA</span><div class="track"><div class="fill" id="mFill"></div></div><b id="manaN">0</b></div>
     <div class="panel" id="bars">
       <div class="sbar p"><div class="lab"><span>Your dummy</span><span id="pHpT">100%</span></div><div class="track"><div class="fill" id="pHp"></div></div></div>
       <div class="sbar e"><div class="lab"><span id="eHpT">100%</span><span>Enemy nation</span></div><div class="track"><div class="fill" id="eHp"></div></div></div>
@@ -127,10 +118,6 @@ body.ctrl #pad{display:flex}
     <button id="mute" aria-label="Sound on/off">🔊</button>
   </div>
 
-  <div id="pad">
-    <div class="grp"><button data-pad="left">◀</button><button data-pad="right">▶</button></div>
-    <div class="grp"><button class="x" data-pad="exit">✖</button><button data-pad="block">🛡</button><button data-pad="atk">⚔</button></div>
-  </div>
   <div id="dock">
     <div id="qstrip"></div>
     <div id="cmd"></div>
@@ -141,8 +128,9 @@ body.ctrl #pad{display:flex}
     <h1>WAR OF THE <span>DUMMIES</span></h1>
     <p class="sub">Mine gold, build an army of floppy dummies, and <b>smash the enemy nation's dummy statue</b>.<br>Pick your enemy below.</p>
     <div class="nations" id="nations"></div>
+    <div class="diff" id="diff"></div>
     <button class="btn" id="play">INVADE!</button>
-    <p id="credit" style="display:block !important;visibility:visible !important;opacity:1 !important;margin:.8em 0 0 !important;font-size:.85em !important;color:#6b5636 !important">Created by: DoonDookStudio · <span id="ver">v0.2.8</span></p>
+    <p id="credit" style="display:block !important;visibility:visible !important;opacity:1 !important;margin:.8em 0 0 !important;font-size:.85em !important;color:#6b5636 !important">Created by: DoonDookStudio · <span id="ver">v0.2.9</span></p>
   </div></div>
 
   <div id="shop" class="ov" style="display:none"><div class="card">
@@ -176,7 +164,7 @@ body.ctrl #pad{display:flex}
   show();
   // the credit must stay on screen
   var c = document.getElementById('credit');
-  if (!c || c.textContent.indexOf('DoonDookStudio') < 0) document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed !important;bottom:4px !important;right:6px !important;z-index:99999 !important;color:#fff !important;font:12px sans-serif !important">Created by: DoonDookStudio v0.2.8</div>');
+  if (!c || c.textContent.indexOf('DoonDookStudio') < 0) document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed !important;bottom:4px !important;right:6px !important;z-index:99999 !important;color:#fff !important;font:12px sans-serif !important">Created by: DoonDookStudio v0.2.9</div>');
 })();
 </script>
 </body>
