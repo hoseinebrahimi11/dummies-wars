@@ -345,22 +345,60 @@
       ctx.rotate(ang);
       ctx.scale(s * f, s);
     }
-    function limb(img, from, to, w, h) {
-      ctx.save();
-      frame(from.x, from.y, Math.atan2(-(to.x - from.x), to.y - from.y));
-      drawLimb(ctx, img, 0, 0, w, h, 0);
-      ctx.restore();
-    }
     function along(from, to, k) {
       return { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
     }
+    // Boneless "noodle" limb: a soft tube from the joint to the hand or foot that
+    // sags when the limb is short of full length and trails behind fast motion.
+    // bendSide picks which way a slack limb folds (knees forward, elbows back).
+    function noodle(from, q, len, w, color, bendSide, foot) {
+      var dx = q.x - from.x, dy = q.y - from.y;
+      var d = Math.sqrt(dx * dx + dy * dy) || 1;
+      var nx = -dy / d, ny = dx / d;
+      var slack = Math.sqrt(Math.max(0, len * len - d * d)) * 0.55 * bendSide * f;
+      var lag = ((q.x - q.ox) * nx + (q.y - q.oy) * ny) * -5;
+      var off = Math.max(-len * 0.5, Math.min(len * 0.5, slack + lag));
+      var cx = from.x + dx * 0.5 + nx * off - camX, cy = from.y + dy * 0.5 + ny * off;
+      var x0 = from.x - camX, x1 = q.x - camX;
+      var lw = w * s * 0.9;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x0, from.y + 3);
+      ctx.quadraticCurveTo(cx, cy + 3, x1, q.y + 3);
+      ctx.strokeStyle = 'rgba(16,20,32,0.22)';
+      ctx.lineWidth = lw;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x0, from.y);
+      ctx.quadraticCurveTo(cx, cy, x1, q.y);
+      ctx.strokeStyle = color;
+      ctx.stroke();
+      if (foot) {
+        // shoe points along the end of the curve, toes forward
+        ctx.save();
+        ctx.translate(x1, q.y);
+        ctx.rotate(Math.atan2(q.y - cy, x1 - cx) - Math.PI / 2);
+        ctx.fillStyle = '#23262e';
+        ctx.beginPath();
+        ctx.ellipse(f * 3 * s, 2 * s, lw * 0.62, lw * 0.42, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(x1, q.y, lw * 0.62, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    var ARM = RIG.armLen * 0.92 * s, LEG = RIG.legLen * s;
 
     var J = rag.joints();
     ctx.save();
     ctx.globalAlpha = cfg.alpha == null ? 1 : cfg.alpha;
 
-    limb(baked('legl', teamDark), J.legL, P[5], RIG.legW, RIG.legLen);
-    limb(baked('arml', team), J.shL, P[3], RIG.armW, RIG.armLen);
+    noodle(J.legL, P[5], LEG, RIG.legW, teamDark, -1, true);
+    noodle(J.shL, P[3], ARM, RIG.armW, team, 1, false);
     if (cfg.shield) {
       var sh = along(J.shL, P[3], 0.62);
       ctx.save();
@@ -380,7 +418,7 @@
     drawHead(ctx, cfg);
     ctx.restore();
 
-    limb(baked('legr', teamDark), J.legR, P[6], RIG.legW, RIG.legLen);
+    noodle(J.legR, P[6], LEG, RIG.legW, teamDark, -1, true);
     if (pose && pose.trail > 0.02 && (cfg.weapon === 'sword' || cfg.weapon === 'club' || cfg.weapon === 'pick')) {
       var armA = Math.atan2((P[4].x - J.shR.x) * f, P[4].y - J.shR.y);
       ctx.save();
@@ -405,7 +443,7 @@
       drawWeaponShape(ctx, cfg.weapon, cfg, pose || {}, pose ? -ga * f : 0);
       ctx.restore();
     }
-    limb(baked('armr', team), J.shR, P[4], RIG.armW, RIG.armLen);
+    noodle(J.shR, P[4], ARM, RIG.armW, team, 1, false);
     ctx.restore();
   }
 

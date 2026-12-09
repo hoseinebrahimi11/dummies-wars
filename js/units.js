@@ -18,7 +18,7 @@
     },
     archer: {
       name: 'Flinger', role: 'Archer', cost: 170, hp: 80, dmg: 16,
-      range: 420, speed: 58, atk: 2.2, scale: 0.86,
+      range: 600, speed: 58, atk: 2.2, scale: 0.86,
       weapon: 'bow', ranged: true, hotkey: '3', hairStyle: 1,
       tip: 'Shoots over the front line. Fragile up close.'
     },
