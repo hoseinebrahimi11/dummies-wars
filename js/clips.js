@@ -152,6 +152,23 @@
       }
     },
 
+    // Shield up: crouch behind the weapon arm (a controlled dummy holding block).
+    guard: {
+      dur: 1,
+      pose: function (t) {
+        var b = Math.sin(t * TAU) * 0.5;
+        return {
+          bob: 6 + b,
+          lean: 0.14,
+          head: 0.12,
+          armR: 1.25,
+          armL: 0.95,
+          legL: 0.32,
+          legR: -0.26
+        };
+      }
+    },
+
     hit: {
       dur: 0.533,
       pose: function (t) {

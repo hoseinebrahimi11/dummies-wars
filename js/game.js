@@ -5,6 +5,7 @@
   var VW = 1600, VH = 900, GROUND = 650;
   var WORLD_W = 2600;
   var MINE_X = 120, PLAYER_X = 300, ENEMY_X = 2330;
+  var E_MINE_X = WORLD_W - MINE_X;   // the enemy digs its own gold behind its statue
   var POP_CAP = 20;
   var SPEED = 2.2;           // units cross the field at a playable pace
   var DEPOSIT = 18;          // gold per miner trip
@@ -35,6 +36,9 @@
   // where a defensive stance parks the army
   var LINE_DEFEND = PLAYER_X + 470;
   var LINE_GARRISON = PLAYER_X - 44;
+  var LINE_E_DEFEND = ENEMY_X - 470;
+  // a dummy under direct control hits harder and swings faster, like Stick War
+  var CTRL_DMG = 1.6, CTRL_ATK = 0.7, CTRL_SPEED = 1.25;
 
   var LEVELS = [
     { name: 'Dummyland', head: 'h_Dummyland', sky: ['#7fc9ff', '#e8f8ff'], hill: '#8ec46a', hill2: '#63a94d', ground: '#63b84a', ground2: '#3f8a2e', rate: 8.0, mult: 0.80, statue: 2400, pool: ['sword', 'sword', 'archer'] },
@@ -61,7 +65,8 @@
     mana: 40,
     spells: { volley: { cd: 0 }, freeze: { cd: 0 }, mend: { cd: 0 }, blast: { cd: 0 } },
     upg: { mine: 0, blades: 0, armor: 0 },
-    auto: {}
+    auto: {},
+    ctrl: null, pad: {}, eStance: 'defend', eWave: 4
   };
 
   var canvas, ctx, dpr = 1, view = { scale: 1, ox: 0, oy: 0 };
@@ -109,8 +114,6 @@
       flash: 0, dustT: 0, order: Math.random(),
       cmd: null, slow: 0, sel: false
     };
-    if (key === 'miner' && side === 'player') u.state = 'toMine';
-    if (key === 'miner' && side === 'enemy') u.state = 'march';
     S.units.push(u);
     if (!silent) puff(x, GROUND, 8, side === 'player' ? '#cfe6ff' : '#ffd3cf');
     if (!silent && side === 'player') sfx('spawn');
@@ -195,7 +198,7 @@
   function clipDur(name) { return (CLIPS[name] || CLIPS.idle).dur; }
 
   // Upgrades are battle-only modifiers, applied when damage is dealt or taken.
-  function dmgOf(u) { return u.dmg * (1 + (u.side === 'player' ? 0.12 * S.upg.blades : 0)); }
+  function dmgOf(u) { return u.dmg * (1 + (u.side === 'player' ? 0.12 * S.upg.blades : 0)) * (u === S.ctrl ? CTRL_DMG : 1); }
   function armorOf(u) { return Math.min(0.6, (u.def.armor || 0) + (u.side === 'player' ? 0.08 * S.upg.armor : 0)); }
   function spd(u) { return u.speed * (u.slow > 0 ? 0.45 : 1); }
 
@@ -226,6 +229,8 @@
 
   function applyHit(u) {
     var def = u.def;
+    // a controlled swing lands on whatever is in front of it when the blow falls
+    if (u === S.ctrl && !def.ranged) u.target = ctrlTarget(u);
     var target = u.target;
     if (!target) return;
     if (target.dead || target.hp <= 0) { u.target = null; return; }
@@ -300,6 +305,19 @@
 
   function hitUnit(t, raw, from, kick) {
     if (t.dead) return;
+    var dir0 = from && from.x != null ? (from.x >= t.x ? 1 : -1) : 0;
+    if (t.blocking && dir0 === t.facing) {
+      // shield up and facing the blow: most of it glances off, nobody falls over
+      raw *= t.key === 'spear' ? 0.12 : 0.45;
+      kick = kick ? { vx: kick.vx * 0.25, vy: 0 } : null;
+      spark(t.x + t.facing * 20 * t.scale, GROUND - 70 * t.scale, '#ffffff');
+      sfx('block');
+      if (t.body) t.body.jolt(-t.facing * 160, -20);
+      t.hp -= raw * (1 - armorOf(t));
+      if (t.hp > 0) { if (kick) t.kbv = (t.kbv || 0) + kick.vx * 0.35 / t.scale; return; }
+      killUnit(t, { vx: -t.facing * 220, vy: -260 });
+      return;
+    }
     t.hp -= raw * (1 - armorOf(t));
     t.flash = 0.16;
     sfx('hit');
@@ -445,7 +463,8 @@
         if (u.clipT >= CLIPS.hit.dur) setClip(u, 'idle');
       }
 
-      if (u.key === 'miner' && u.side === 'player') { updateMiner(u, dt); continue; }
+      if (u === S.ctrl) { updateControlled(u, dt); continue; }
+      if (u.key === 'miner') { updateMiner(u, dt); continue; }
 
       var foe = nearestFoe(u);
       var statue = foeStatue(u);
@@ -472,20 +491,20 @@
 
       // How far a dummy will leave its post to chase. Attack roams the map;
       // the defensive stances only step out to meet what comes near them.
-      var leash = u.side === 'player'
-        ? (S.stance === 'attack' ? 1e9
-          : S.stance === 'defend' ? 430
-            : S.stance === 'garrison' ? 250
-              : S.stance === 'stop' ? 70 : 90)
-        : 1e9;
+      // The enemy plays by the same stances: it holds a line until its wave is ready.
+      var stance = u.side === 'player' ? S.stance : S.eStance;
+      var leash = stance === 'attack' ? 1e9
+        : stance === 'defend' ? 430
+          : stance === 'garrison' ? 250
+            : stance === 'stop' ? 70 : 90;
       var chasing = foe && Math.abs(foe.x - u.x) <= u.def.range + leash;
       var target = chasing ? foe : null;
 
-      if (!target && u.side === 'player' && S.stance !== 'attack') {
+      if (!target && stance !== 'attack') {
         // Hold the line: walk to the stance's post, then stand there.
-        var holdX = S.stance === 'defend' ? LINE_DEFEND
-          : S.stance === 'garrison' ? LINE_GARRISON
-            : S.stance === 'retreat' ? PLAYER_X + 24
+        var holdX = stance === 'defend' ? (u.side === 'player' ? LINE_DEFEND : LINE_E_DEFEND)
+          : stance === 'garrison' ? LINE_GARRISON
+            : stance === 'retreat' ? PLAYER_X + 24
               : u.x;
         if (Math.abs(u.x - holdX) > 12) walkTo(u, holdX, dt);
         else if (u.clip === 'walk') setClip(u, 'idle');
@@ -605,49 +624,177 @@
     }
   }
 
+  // Diggers shuttle between their side's mine and statue. On garrison or retreat
+  // the player's diggers hide behind the statue, as in Stick War.
   function updateMiner(u, dt) {
+    var enemy = u.side === 'enemy';
+    var dir = enemy ? -1 : 1;                 // mine -> statue
+    var mineX = enemy ? E_MINE_X - 46 : MINE_X + 46;
+    var homeX = enemy ? ENEMY_X - 42 : PLAYER_X + 42;
+    var step;
+    if (!enemy && (S.stance === 'garrison' || S.stance === 'retreat')) {
+      var hideX = LINE_GARRISON - 40;
+      if (Math.abs(u.x - hideX) > 6) {
+        u.facing = hideX > u.x ? 1 : -1;
+        step = Math.min(spd(u) * 1.3 * dt, Math.abs(hideX - u.x));
+        u.x += u.facing * step;
+        u.walkPhase += step / (STRIDE * u.scale);
+        setClip(u, 'walk');
+      } else if (u.clip === 'walk' || u.clip === 'mine') setClip(u, 'idle');
+      if (u.state === 'mining') u.state = 'toMine';
+      return;
+    }
     if (u.state === 'toMine') {
-      var tx = MINE_X + 46;
-      if (Math.abs(u.x - tx) < 6) {
+      if (Math.abs(u.x - mineX) < 6) {
         u.state = 'mining';
         u.mineT = 0;
         setClip(u, 'mine');
       } else {
-        u.facing = tx > u.x ? 1 : -1;
-        var step = spd(u) * dt;
+        u.facing = mineX > u.x ? 1 : -1;
+        step = Math.min(spd(u) * dt, Math.abs(mineX - u.x));
         u.x += u.facing * step;
         u.walkPhase += step / (STRIDE * u.scale);
         setClip(u, 'walk');
       }
     } else if (u.state === 'mining') {
       u.mineT += dt;
-      u.facing = 1;
-      if (u.mineT > 0 && u.clip === 'mine' && u.clipT > CLIPS.mine.dur * 0.55 && u.mineT < CLIPS.mine.dur) {
-        spark(u.x + 30, GROUND - 12, '#ffd23f');
+      u.facing = dir;
+      if (u.clip !== 'mine' && u.clip !== 'hit') setClip(u, 'mine');
+      if (u.clip === 'mine' && u.clipT > CLIPS.mine.dur * 0.55 && u.mineT < CLIPS.mine.dur) {
+        spark(u.x + dir * 30, GROUND - 12, '#ffd23f');
       }
       if (u.mineT >= CLIPS.mine.dur) {
-        u.carry = DEPOSIT + 4 * S.upg.mine;
+        u.carry = enemy ? Math.round(DEPOSIT * S.mult) : DEPOSIT + 4 * S.upg.mine;
         u.state = 'toBase';
         setClip(u, 'walk');
       }
     } else if (u.state === 'toBase') {
-      var bx = PLAYER_X + 42;
-      if (u.x >= bx) {
-        S.gold += u.carry;
-        floatText(u.x, GROUND - 120, '+' + u.carry, '#FFD23F');
-        sfx('coin');
+      if ((u.x - homeX) * dir >= 0) {
+        if (enemy) S.enemyGold += u.carry;
+        else {
+          S.gold += u.carry;
+          floatText(u.x, GROUND - 120, '+' + u.carry, '#FFD23F');
+          sfx('coin');
+        }
         u.carry = 0;
         u.state = 'toMine';
         setClip(u, 'idle');
       } else {
-        u.facing = 1;
-        var step2 = spd(u) * dt;
-        u.x += step2;
-        u.walkPhase += step2 / (STRIDE * u.scale);
+        u.facing = dir;
+        step = spd(u) * dt;
+        u.x += dir * step;
+        u.walkPhase += step / (STRIDE * u.scale);
         setClip(u, 'walk');
       }
+    } else {
+      u.state = 'toMine';
     }
     if (u.stun > 0 && u.clip === 'hit' && u.clipT > CLIPS.hit.dur) setClip(u, 'idle');
+  }
+
+  /* -------------------------------------------------------- direct control */
+  // Take the reins of one dummy: it leaves the army AI and follows the keys or
+  // the on-screen pad, hitting harder than any dummy left to itself.
+  function takeControl(u) {
+    if (S.state !== 'play') return;
+    if (!u || u.dead || u.side !== 'player' || u.key === 'miner') return;
+    if (S.ctrl === u) return;
+    S.ctrl = u;
+    u.cmd = null;
+    S.pad = {};
+    S.camManual = 0;
+    setSel([]);
+    sfx('spawn');
+    document.body.classList.add('ctrl');
+    var touch = S.touch || (window.matchMedia && matchMedia('(pointer:coarse)').matches);
+    showHint(touch ? 'You control the ' + u.def.name + '! ◀ ▶ move · ⚔ attack · 🛡 block'
+      : 'You control the ' + u.def.name + '! A/D move · Space or click attack · S block · F release');
+  }
+
+  function releaseControl(silent) {
+    if (!S.ctrl) return;
+    S.ctrl.blocking = false;
+    S.ctrl = null;
+    S.pad = {};
+    document.body.classList.remove('ctrl');
+    if (!silent) showHint('Back to commanding the army');
+  }
+
+  // F / the 🎮 button: control the selected dummy, else the one at the front.
+  function toggleControl() {
+    if (S.ctrl) { releaseControl(); return; }
+    var pick = S.sel.filter(function (u) { return !u.dead && u.key !== 'miner'; })[0];
+    if (!pick) {
+      S.units.forEach(function (u) {
+        if (u.dead || u.rag || u.side !== 'player' || u.key === 'miner') return;
+        if (!pick || u.x > pick.x) pick = u;
+      });
+    }
+    if (pick) takeControl(pick);
+    else showHint('Train a fighter first, then take control of it');
+  }
+
+  // The nearest enemy (or the statue) in front of a controlled dummy, within reach.
+  function ctrlTarget(u) {
+    var reach = u.def.ranged ? u.def.range * 1.25 : u.def.range * 1.35 + 30 * u.scale;
+    var best = null, bd = 1e9;
+    for (var i = 0; i < S.units.length; i++) {
+      var o = S.units[i];
+      if (o.dead || o.side === u.side) continue;
+      var d = (o.x - u.x) * u.facing;
+      if (d < -12 || d > reach) continue;
+      if (Math.abs(d) < bd) { bd = Math.abs(d); best = o; }
+    }
+    if (best) return best;
+    var st = foeStatue(u);
+    if ((st.x - u.x) * u.facing > -12 && Math.abs(st.x - u.x) < (u.def.ranged ? u.def.range * 1.25 : 140)) return st;
+    return null;
+  }
+
+  function padMove() {
+    var m = 0;
+    if (S.pad.left || keys.a || keys.A || keys.ArrowLeft) m -= 1;
+    if (S.pad.right || keys.d || keys.D || keys.ArrowRight) m += 1;
+    return m;
+  }
+
+  function updateControlled(u, dt) {
+    var busy = u.clip === 'attack' || u.clip === 'attack2' || u.clip === 'shoot';
+    var wantBlock = !!(S.pad.block || keys.s || keys.S || keys.ArrowDown);
+    var wantAtk = !!(S.pad.atk || keys[' '] || keys.j || keys.J || keys.k || keys.K || S.mouseAtk);
+    var mv = padMove();
+    u.blocking = wantBlock && !busy && u.stun <= 0 && !u.def.ranged;
+
+    if (u.blocking) {
+      if (u.clip !== 'guard' && u.clip !== 'hit') setClip(u, 'guard');
+      if (mv) u.facing = mv;
+    } else if (u.clip === 'guard') setClip(u, 'idle');
+
+    if (mv && !u.blocking && !busy && u.stun <= 0) {
+      u.facing = mv;
+      var step = spd(u) * CTRL_SPEED * dt;
+      u.x = clamp(u.x + mv * step, 60, WORLD_W - 60);
+      u.walkPhase += step / (STRIDE * u.scale);
+      for (var c = 0; c < S.units.length; c++) {
+        var b = S.units[c];
+        if (!b.dead || !b.rag || Math.abs(b.rag.hipX() - u.x) > 60) continue;
+        b.rag.nudge(u.x + mv * 12, GROUND, 22 * u.scale, mv * 140, -90);
+      }
+      if (u.clip !== 'hit') setClip(u, 'walk');
+    } else if (u.clip === 'walk') setClip(u, 'idle');
+
+    if (wantAtk && !u.blocking && !busy && u.atkCd <= 0 && u.stun <= 0) {
+      var t = ctrlTarget(u);
+      if (u.def.ranged && !t) {
+        // nothing in front: loose the shot anyway, it lands where it lands
+        t = { x: u.x + u.facing * u.def.range, hp: 1, def: {}, scale: 0.62, air: true };
+      }
+      setClip(u, u.def.ranged ? 'shoot' : (Math.random() < 0.35 ? 'attack2' : 'attack'));
+      // speed the clip up so a controlled dummy feels snappy
+      u.atkCd = u.def.atk * CTRL_ATK * (u.slow > 0 ? 2 : 1);
+      u.clipT = clipDur(u.clip) * (1 - CTRL_ATK) * 0.5;
+      u.target = t;
+    }
   }
 
   function updateShots(dt) {
@@ -713,7 +860,7 @@
         } else {
           kick = { vx: (p.vx >= 0 ? 1 : -1) * 260, vy: -120 };
         }
-        hitUnit(u, p.dmg, { side: p.side }, kick);
+        hitUnit(u, p.dmg, { side: p.side, x: u.x - (p.vx >= 0 ? 1 : -1) * 60 }, kick);
       });
     } else {
       var statue = p.side === 'player' ? S.eStatue : S.pStatue;
@@ -815,9 +962,26 @@
     showHint(st.name + ' — ' + st.tip.replace(/\s*\(.*\)$/, ''));
   }
 
+  // The enemy plays the same game: diggers fund it, it holds its line until a
+  // wave is ready, then marches. Kill its diggers and its army dries up.
   function updateAI(dt) {
     if (S.state !== 'play') return;
-    S.enemyGold += S.rate * dt;
+    S.enemyGold += S.rate * 0.3 * dt;   // a small tribute; the diggers carry the rest
+
+    var miners = 0, fighters = 0, threat = 0;
+    S.units.forEach(function (u) {
+      if (u.dead) return;
+      if (u.side === 'enemy') { if (u.key === 'miner') miners++; else fighters++; }
+      else if (u.key !== 'miner' && u.x > LINE_E_DEFEND - 300) threat++;
+    });
+
+    if (S.eStance === 'defend' && (fighters >= S.eWave || (S.t > 120 && fighters >= 3 && !threat))) {
+      S.eStance = 'attack';
+      showHint('The enemy army is marching!');
+    } else if (S.eStance === 'attack' && fighters <= Math.max(1, Math.floor(S.eWave / 4))) {
+      S.eStance = 'defend';
+      S.eWave = Math.min(14, S.eWave + 1);
+    }
 
     // The enemy pays training time too; otherwise it teleports a fresh dummy onto
     // the front line the moment it can afford one, and the player can never mass.
@@ -831,10 +995,16 @@
       return;
     }
 
-    // The enemy never mines, so its income is the difficulty dial. Its army also
-    // grows a little bigger each nation.
-    var live = S.units.filter(function (u) { return u.side === 'enemy' && !u.dead; });
-    if (live.length >= Math.min(POP_CAP, 8 + S.level)) return;
+    // replace fallen diggers first: they are the whole economy
+    var minerGoal = Math.min(5, 2 + Math.floor(S.level / 3));
+    if (miners < minerGoal && S.enemyGold >= UNITS.miner.cost && !(threat && fighters < 2)) {
+      S.enemyGold -= UNITS.miner.cost;
+      S.enemyQueue.push({ key: 'miner', t: 0, dur: TRAIN.miner * 1.15 });
+      return;
+    }
+
+    // Its army also grows a little bigger each nation.
+    if (fighters >= Math.min(POP_CAP - miners, 8 + S.level)) return;
 
     var options = S.pool.filter(function (k) { return UNITS[k].cost <= S.enemyGold; });
     if (!options.length) return;
@@ -894,6 +1064,12 @@
       var st = S.state === 'win' ? S.eStatue : S.pStatue;
       var fx = st.rag ? st.rag.hipX() : st.x;
       S.cam = approach(S.cam, clamp(fx - VW / 2, 0, WORLD_W - VW), dt * 0.4);
+      return;
+    }
+    if (S.ctrl) {
+      // ride along with the controlled dummy, looking ahead of it
+      S.camManual = 0;
+      S.cam = approach(S.cam, clamp(S.ctrl.x + S.ctrl.facing * 180 - VW / 2, 0, WORLD_W - VW), dt * 0.6);
       return;
     }
     var mine = S.units.filter(function (u) { return u.side === 'player' && !u.dead; });
@@ -986,10 +1162,12 @@
     }
   }
 
-  function drawMine() {
-    var x = MINE_X + 46 - S.cam;
+  function drawMine(wx, flip) {
+    var x = wx - S.cam;
+    if (x < -120 || x > VW + 120) return;
     ctx.save();
     ctx.translate(x, GROUND);
+    if (flip) ctx.scale(-1, 1);
     // rock pile
     ctx.fillStyle = '#6b7280';
     ctx.beginPath();
@@ -1141,6 +1319,29 @@
       ctx.fillRect(bx, by, w * Math.max(0, u.hp / u.maxHp), h);
     }
 
+    // the controlled dummy wears a bobbing crown, like the Stick War arrow
+    if (u === S.ctrl && !u.dead) {
+      var head = u.body ? u.body.p[2] : { x: u.x, y: GROUND - 110 * u.scale };
+      var cx = head.x - S.cam, cy = head.y - 40 * u.scale - 10 + Math.sin(S.t * 6) * 4;
+      ctx.save();
+      ctx.fillStyle = '#FFD23F';
+      ctx.strokeStyle = '#7a4b00';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - 15, cy + 8); ctx.lineTo(cx - 17, cy - 8); ctx.lineTo(cx - 7, cy);
+      ctx.lineTo(cx, cy - 12); ctx.lineTo(cx + 7, cy); ctx.lineTo(cx + 17, cy - 8); ctx.lineTo(cx + 15, cy + 8);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+      ctx.save();
+      ctx.strokeStyle = 'rgba(92,224,106,0.9)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(u.x - S.cam, GROUND + 3, 30 * u.scale, 9 * u.scale, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // carried gold
     if (u.carry) {
       ctx.save();
@@ -1244,7 +1445,8 @@
     drawSky(lv);
     drawParallax(lv);
     drawGround(lv);
-    drawMine();
+    drawMine(MINE_X + 46, false);
+    drawMine(E_MINE_X - 46, true);
 
     if (S.pStatue && S.eStatue) {
       drawStatue(S.pStatue, 'player');
@@ -1328,6 +1530,7 @@
       });
     }
 
+    if (el.ctrlBtn) el.ctrlBtn.classList.toggle('on', !!S.ctrl);
     if (el.stanceBtn) {
       for (var sk in el.stanceBtn) el.stanceBtn[sk].classList.toggle('on', S.stance === sk);
     }
@@ -1435,6 +1638,13 @@
       el.cmd.appendChild(b);
       el.stanceBtn[s.key] = b;
     });
+    var cb = document.createElement('button');
+    cb.className = 'cbtn';
+    cb.innerHTML = '<span class="ci">🎮</span><span class="cl">CONTROL</span>';
+    cb.title = 'Take direct control of a dummy (F, or double-click one)';
+    cb.addEventListener('click', toggleControl);
+    el.cmd.appendChild(cb);
+    el.ctrlBtn = cb;
     var sep = document.createElement('span');
     sep.className = 'cmdsep';
     el.cmd.appendChild(sep);
@@ -1589,7 +1799,7 @@
     S.enemyQueue = [];
     S.cam = 0;
     S.camManual = 0;
-    S.stance = 'attack';
+    S.stance = 'defend';
     S.sel = [];
     S.marquee = null;
     S.arming = null;
@@ -1598,6 +1808,12 @@
     S.spells = { volley: { cd: 0 }, freeze: { cd: 0 }, mend: { cd: 0 }, blast: { cd: 0 } };
     S.upg = { mine: 0, blades: 0, armor: 0 };
     S.auto = {};
+    S.ctrl = null;
+    S.pad = {};
+    S.mouseAtk = false;
+    S.eStance = 'defend';
+    S.eWave = 4 + Math.floor(S.level / 2);
+    document.body.classList.remove('ctrl');
     qsign = '';
     S.pStatue = { x: PLAYER_X, hp: lv.statue, max: lv.statue };
     S.eStatue = { x: ENEMY_X, hp: lv.statue, max: lv.statue };
@@ -1605,13 +1821,15 @@
 
     for (var i = 0; i < 3; i++) makeUnit('player', 'miner', true);
     makeUnit('player', 'sword', true);
+    for (var em = 0; em < 2 + Math.floor(levelIndex / 3); em++) makeUnit('enemy', 'miner', true);
+    makeUnit('enemy', 'sword', true);
     el.menu.style.display = 'none';
     el.over.style.display = 'none';
     if (el.shop) el.shop.style.display = 'none';
     el.dock.classList.add('show');
     syncBar();
     buildCmd();
-    showHint('Tap a button to build. Diggers mine gold — protect them!');
+    showHint('Build diggers for gold, then an army. Press 🎮 to fight with one yourself!');
     document.body.classList.add('playing');
   }
 
@@ -1621,6 +1839,7 @@
     if (S.state !== 'play') return;
     S.state = win ? 'win' : 'lose';
     if (win) S.cleared[S.level] = true;
+    releaseControl(true);
     S.arming = null;
     S.marquee = null;
     el.dock.classList.remove('show');
@@ -1678,6 +1897,7 @@
   /* --------------------------------------------------------------- input */
   // Held arrow/A/D keys scroll smoothly; the old handler moved 13px per key repeat.
   var PAN_KEYS = { a: -1, ArrowLeft: -1, d: 1, ArrowRight: 1 };
+  var CTRL_KEYS = { ' ': 1, j: 1, J: 1, k: 1, K: 1, s: 1, S: 1, ArrowDown: 1, A: 1, D: 1 };
   var keys = {};
 
   function bindInput() {
@@ -1697,7 +1917,8 @@
         var k = UNIT_ORDER[parseInt(e.key, 10) - 1];
         if (k) queueUnit(k);
       }
-      if (PAN_KEYS[e.key]) keys[e.key] = true;
+      if (PAN_KEYS[e.key] || CTRL_KEYS[e.key]) keys[e.key] = true;
+      if (e.key === 'f' || e.key === 'F') toggleControl();
       var stKey = { z: 'attack', x: 'defend', c: 'garrison', v: 'retreat', b: 'stop' }[e.key];
       if (stKey) setStance(stKey);
       if (e.key === 'q') armSpell('volley');
@@ -1706,6 +1927,7 @@
       if (e.key === 'r') armSpell('blast');
       if (e.key === 'g') toggleShop();
       if (e.key === 'Escape') {
+        releaseControl();
         S.arming = null;
         setSel([]);
         if (el.shop) el.shop.style.display = 'none';
@@ -1723,6 +1945,14 @@
       // Touch has no right button: tap a dummy to (de)select it, drag to scroll,
       // tap the ground to send the selected dummies there.
       if (e.pointerType === 'touch') {
+        S.touch = true;
+        var th = unitAt(p.x);
+        if (th && S.lastTap && S.lastTap.u === th && performance.now() - S.lastTap.t < 380) {
+          takeControl(th);
+          S.lastTap = null;
+          return;
+        }
+        S.lastTap = th ? { u: th, t: performance.now() } : null;
         if (S.arming) {
           if (castSpell(S.arming, p.x)) S.arming = null;
           return;
@@ -1741,7 +1971,15 @@
         if (castSpell(S.arming, p.x)) S.arming = null;
         return;
       }
+      if (S.ctrl) {
+        // controlling: left click swings (hold to keep swinging)
+        S.mouseAtk = true;
+        ptr = { mode: 'atk', cx: e.clientX, cy: e.clientY, moved: false, wx: p.x, button: 0 };
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
       var hit = unitAt(p.x);
+      if (hit && e.detail >= 2) { takeControl(hit); return; }
       if (hit) {
         if (e.shiftKey) toggleSel(hit); else setSel([hit]);
         ptr = { mode: 'pan', cx: e.clientX, cy: e.clientY, moved: false, wx: p.x, add: false, button: 0 };
@@ -1770,7 +2008,9 @@
     });
 
     canvas.addEventListener('pointerup', function () {
+      S.mouseAtk = false;
       if (!ptr) return;
+      if (ptr.mode === 'atk') { ptr = null; return; }
       if (ptr.touch) {
         if (!ptr.moved) {
           if (ptr.unit) toggleSel(ptr.unit);
@@ -1788,10 +2028,34 @@
       }
       ptr = null;
     });
-    canvas.addEventListener('pointercancel', function () { ptr = null; S.marquee = null; });
+    canvas.addEventListener('pointercancel', function () { ptr = null; S.marquee = null; S.mouseAtk = false; });
+    bindPad();
 
     window.addEventListener('keydown', function (e) {
       if (e.key === 'a' || e.key === 'ArrowLeft' || e.key === 'd' || e.key === 'ArrowRight') e.preventDefault();
+      if (S.ctrl && (e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp')) e.preventDefault();
+    });
+  }
+
+  // On-screen pad for direct control (touch screens): hold to move, attack, block.
+  function bindPad() {
+    var pad = document.getElementById('pad');
+    if (!pad) return;
+    Array.prototype.forEach.call(pad.querySelectorAll('[data-pad]'), function (b) {
+      var k = b.getAttribute('data-pad');
+      function on(ev) {
+        ev.preventDefault();
+        if (k === 'exit') { releaseControl(); return; }
+        S.pad[k] = true;
+        b.classList.add('down');
+        if (b.setPointerCapture && ev.pointerId != null) { try { b.setPointerCapture(ev.pointerId); } catch (e) { /* gone */ } }
+      }
+      function off() { S.pad[k] = false; b.classList.remove('down'); }
+      b.addEventListener('pointerdown', on);
+      b.addEventListener('pointerup', off);
+      b.addEventListener('pointercancel', off);
+      b.addEventListener('lostpointercapture', off);
+      b.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
     });
   }
 
@@ -1807,6 +2071,7 @@
     view.scale = scale;
     view.ox = (w - VW * scale) / 2;
     view.oy = (h - VH * scale) / 2;
+    if (el.dock) document.documentElement.style.setProperty('--dockh', (el.dock.offsetHeight || 140) + 'px');
   }
 
   // Re-fit, then draw once: a resized canvas is blank until the next frame,
@@ -1818,7 +2083,7 @@
 
   // Stop the clock in place while the player is away; any return carries on.
   var frozen = false;
-  function freeze() { frozen = true; keys = {}; }
+  function freeze() { frozen = true; keys = {}; S.pad = {}; S.mouseAtk = false; }
   function thaw() {
     if (document.hidden) return;
     if (frozen) { frozen = false; last = 0; }
@@ -1844,7 +2109,7 @@
     if (S.state !== 'play' && S.state !== 'win' && S.state !== 'lose') return;
     var pan = 0;
     for (var pk in keys) pan += PAN_KEYS[pk] || 0;
-    if (pan && S.state === 'play') { S.cam += clamp(pan, -1, 1) * 900 * dt; S.camManual = 3; }
+    if (pan && S.state === 'play' && !S.ctrl) { S.cam += clamp(pan, -1, 1) * 900 * dt; S.camManual = 3; }
     if (S.state === 'play') {
       S.t += dt;
       S.mana = Math.min(MANA_MAX, S.mana + MANA_REGEN * dt);
@@ -1856,6 +2121,7 @@
       updateAI(dt);
       updateUnits(dt);
       updateShots(dt);
+      if (S.ctrl && S.ctrl.dead) { releaseControl(true); showHint('Your dummy fell! Press 🎮 to take another'); }
       if (S.sel.length) { S.sel = S.sel.filter(function (u) { return !u.dead; }); syncSel(); }
     } else if (S.endT > 0) {
       S.endT -= dt;
@@ -1882,6 +2148,8 @@
     order: issueOrder,
     selectAll: function () { setSel(S.units.filter(function (u) { return !u.dead && u.side === 'player' && u.key !== 'miner'; })); },
     upgrade: buyUpgrade,
+    control: function (u) { if (u) takeControl(u); else toggleControl(); return S.ctrl; },
+    release: releaseControl,
     end: endBattle
   };
 
