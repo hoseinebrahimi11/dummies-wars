@@ -16,6 +16,15 @@
   // Contact radius per point, in rig units.
   var RADIUS = [20, 16, 30, 7, 7, 8, 8];
 
+  // A standing dummy is an active ragdoll: gravity stays on and every point is
+  // sprung toward its animation pose. [spring per step, velocity kept per step].
+  // The hip is stiff so the dummy stays where the game put it; head and hands are
+  // loose, so they lag behind, flop and overshoot.
+  var DRIVE_K = [0.22, 0.06, 0.035, 0.03, 0.04, 0.16, 0.16];
+  var DRIVE_KEEP = [0.7, 0.86, 0.9, 0.9, 0.88, 0.72, 0.72];
+  // How much of a jolt each point takes (the head wobbles most, feet stay planted).
+  var JOLT = [0.3, 0.75, 1, 0.85, 0.85, 0.1, 0.1];
+
   function rot(ang, x, y) {
     var c = Math.cos(ang), s = Math.sin(ang);
     return { x: x * c - y * s, y: x * s + y * c };
@@ -30,6 +39,7 @@
     this.still = 0;            // seconds spent nearly motionless
     this.asleep = false;
     this.pull = null;          // {targets, k} while standing back up
+    this.drv = null;           // {t, pt, n, swing} while alive and on its feet
     this.dTorso = -RIG_REF().shoulderY * scale;
     this.dHead = (RIG_REF().shoulderY - RIG_REF().headY) * scale;
     this.armLen = RIG_REF().armLen * 0.92 * scale;
@@ -109,6 +119,25 @@
     return hit;
   };
 
+  // Shove the upper body only: a hit that rocks a standing dummy without felling it.
+  proto.jolt = function (vx, vy) {
+    for (var i = 0; i < 7; i++) {
+      var q = this.p[i];
+      q.ox -= vx * JOLT[i] * STEP;
+      q.oy -= vy * JOLT[i] * STEP;
+    }
+  };
+
+  // Set this frame's pose targets (from posePoints). `swing` stiffens the weapon
+  // arm so a strike still lands where the clip aims it.
+  proto.drive = function (targets, facing, swing) {
+    this.facing = facing;
+    if (!this.drv) this.drv = { t: targets, pt: targets, n: 1, swing: swing };
+    this.drv.t = targets;
+    this.drv.swing = swing;
+    this.asleep = false;
+  };
+
   proto.wake = function () { this.asleep = false; this.still = 0; };
 
   proto.velocity = function () {
@@ -173,7 +202,8 @@
 
   proto.substep = function () {
     var P = this.p, h2 = STEP * STEP, g = this.groundY, moved = 0;
-    var pull = this.pull;
+    var pull = this.pull, drv = this.drv;
+    if (drv) return this.driveStep(drv);
     for (var i = 0; i < 7; i++) {
       var q = P[i];
       var vx = (q.x - q.ox) * AIR, vy = (q.y - q.oy) * AIR;
@@ -198,14 +228,41 @@
     return moved;
   };
 
+  proto.driveStep = function (drv) {
+    var P = this.p, h2 = STEP * STEP, mix = drv.mix;
+    // the whole-body move is fed forward, so walking does not drag the dummy back;
+    // only each limb's own swing lags behind
+    var fx = (drv.t[0].x - drv.pt[0].x) / drv.n, fy = (drv.t[0].y - drv.pt[0].y) / drv.n;
+    for (var i = 0; i < 7; i++) {
+      var q = P[i], a = drv.pt[i], b = drv.t[i];
+      var tx = a.x + (b.x - a.x) * mix, ty = a.y + (b.y - a.y) * mix;
+      var keep = DRIVE_KEEP[i], k = DRIVE_K[i];
+      if (drv.swing && i === 4) { k = 0.16; keep = 0.8; }
+      var vx = q.x - q.ox, vy = q.y - q.oy;
+      q.ox = q.x; q.oy = q.y;
+      q.x += vx * keep + (tx - q.x) * k + fx * (1 - keep);
+      q.y += vy * keep + (ty - q.y) * k + fy * (1 - keep) + GRAVITY * h2;
+    }
+    this.solve();
+    this.solve();
+    return 1;
+  };
+
   proto.update = function (dt) {
-    if (this.asleep && !this.pull) return;
+    if (this.asleep && !this.pull && !this.drv) return;
     this.acc += dt;
     var moved = 0, n = 0;
+    var steps = Math.floor(this.acc / STEP), drv = this.drv;
+    if (drv) drv.n = Math.max(1, steps);
     while (this.acc >= STEP) {
       this.acc -= STEP;
+      if (drv) drv.mix = (n + 1) / drv.n;
       moved += this.substep();
       n++;
+    }
+    if (drv) {
+      if (n) drv.pt = drv.t;
+      return;
     }
     if (n && !this.pull) {
       // ~0.6 px/step summed over 7 points reads as "lying still"

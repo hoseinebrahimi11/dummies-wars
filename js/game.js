@@ -275,7 +275,10 @@
     return clipPose(u.clip, u.clipT);
   }
 
+  // Every living dummy owns one body (u.body) for its whole life: an active ragdoll
+  // while standing, a limp one (u.rag) once knocked down or dead.
   function makeRag(u) {
+    if (u.body) return u.body;
     var rag = Ragdoll.fromPose(u.x, GROUND, u.scale, u.facing, poseOf(u));
     rag.groundY = GROUND + 6;
     rag.minX = 10;
@@ -287,6 +290,7 @@
   function knock(u, kick) {
     if (!u.rag) u.rag = makeRag(u);
     u.rag.pull = null;
+    u.rag.drv = null;
     u.rag.push(kick.vx, kick.vy, kick.spin || 0);
     u.downT = 0;
     u.kbv = 0;
@@ -310,6 +314,8 @@
       else if (t.rag) t.rag.push(kick.vx * 0.5, kick.vy * 0.5, 0);
       else t.kbv = (t.kbv || 0) + kick.vx * 0.35 / t.scale;
     }
+    // every hit rocks the standing body: the head snaps back, the arms fly
+    if (!t.rag && t.body) t.body.jolt(kick ? kick.vx * 1.5 : 300 * dir, kick ? Math.min(0, kick.vy) * 0.4 : -80);
     if (t.rag) {
       spark(t.rag.p[1].x, t.rag.p[1].y, from && from.side === 'player' ? '#ffe9b0' : '#ff9c8f');
       return;
@@ -338,6 +344,7 @@
     t.deathT = 0;
     if (!t.rag) t.rag = makeRag(t);
     t.rag.pull = null;
+    t.rag.drv = null;
     t.rag.push(kick.vx * 1.2, Math.max(-1150, kick.vy * 1.2 - 100), (kick.spin || 0) + dir * 3);
     t.rag.bowl = 2;
     puff(t.x, GROUND, 10, '#d8d0be');
@@ -427,7 +434,12 @@
 
       if (u.clip === 'attack' || u.clip === 'attack2' || u.clip === 'shoot') {
         var clip = CLIPS[u.clip];
-        if (!u.hitDone && u.clipT >= clip.dur * clip.hitAt) { u.hitDone = true; applyHit(u); }
+        if (!u.hitDone && u.clipT >= clip.dur * clip.hitAt) {
+          u.hitDone = true;
+          // the swing carries the body through: a little lunge into the blow
+          if (u.body && u.clip !== 'shoot') u.body.jolt(u.facing * 260, 40);
+          applyHit(u);
+        }
         if (u.clipT >= clip.dur) setClip(u, 'idle');
       } else if (u.clip === 'hit') {
         if (u.clipT >= CLIPS.hit.dur) setClip(u, 'idle');
@@ -547,7 +559,14 @@
   function updateRagdolls(dt) {
     for (var i = 0; i < S.units.length; i++) {
       var u = S.units[i], rag = u.rag;
-      if (!rag) continue;
+      if (!rag) {
+        if (u.dead) continue;
+        if (!u.body) u.body = makeRag(u);
+        var swing = u.clip === 'attack' || u.clip === 'attack2';
+        u.body.drive(Ragdoll.posePoints(u.x, GROUND, u.scale, u.facing, poseOf(u)), u.facing, swing);
+        u.body.update(dt);
+        continue;
+      }
       rag.update(dt);
       u.x = clamp(rag.hipX(), 20, WORLD_W - 20);
 
@@ -573,6 +592,7 @@
         u.riseT += dt;
         if (u.riseT > 0.35) {
           u.rag = null;
+          rag.pull = null;
           u.facing = rag.facing;
           setClip(u, 'idle');
           u.stun = 0.15;
@@ -1096,7 +1116,8 @@
       alpha: fade
     };
     if (rag) { drawRagdoll(ctx, rag, cfg, S.cam); return; }
-    drawDummy(ctx, cfg, pose);
+    if (u.body) drawRagdoll(ctx, u.body, cfg, S.cam, pose);
+    else drawDummy(ctx, cfg, pose);
 
     if (u.slow > 0 && !u.dead) {
       ctx.save();
@@ -1111,7 +1132,9 @@
     // health bar
     if (!u.dead && u.hp < u.maxHp) {
       var w = 38 * u.scale + 10, h = 5;
-      var bx = u.x - S.cam - w / 2, by = GROUND - 132 * u.scale;
+      // the bar rides the wobbling head
+      var hx = u.body ? u.body.p[2].x : u.x;
+      var bx = hx - S.cam - w / 2, by = GROUND - 132 * u.scale;
       ctx.fillStyle = 'rgba(10,14,24,0.65)';
       ctx.fillRect(bx - 1, by - 1, w + 2, h + 2);
       ctx.fillStyle = u.side === 'player' ? '#5ce06a' : '#ff6b5e';

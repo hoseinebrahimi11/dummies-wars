@@ -333,8 +333,9 @@
   }
 
   // Draws a Ragdoll (js/ragdoll.js) with the same parts. Every piece is placed from
-  // two simulated points; camX shifts world x to the screen.
-  function drawRagdoll(ctx, rag, cfg, camX) {
+  // two simulated points; camX shifts world x to the screen. `pose` (optional) is
+  // the clip pose of a living dummy: bow pull, staff glow and the swing streak.
+  function drawRagdoll(ctx, rag, cfg, camX, pose) {
     var P = rag.p, s = rag.scale, f = rag.facing;
     var team = cfg.team || '#2F6BFF';
     var teamDark = cfg.teamDark || '#1e44b0';
@@ -380,11 +381,28 @@
     ctx.restore();
 
     limb(baked('legr', teamDark), J.legR, P[6], RIG.legW, RIG.legLen);
+    if (pose && pose.trail > 0.02 && (cfg.weapon === 'sword' || cfg.weapon === 'club' || cfg.weapon === 'pick')) {
+      var armA = Math.atan2((P[4].x - J.shR.x) * f, P[4].y - J.shR.y);
+      ctx.save();
+      ctx.translate(J.shR.x - camX, J.shR.y);
+      ctx.scale(s * f, s);
+      ctx.globalAlpha *= 0.45 * pose.trail;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 14;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, RIG.armLen * 1.15, Math.PI / 2 - armA, Math.PI / 2 - armA + 1.4);
+      ctx.stroke();
+      ctx.restore();
+    }
     if (cfg.weapon) {
       var gp = along(J.shR, P[4], 0.92);
+      var ga = Math.atan2(-(P[4].x - J.shR.x), P[4].y - J.shR.y);
       ctx.save();
-      frame(gp.x, gp.y, Math.atan2(-(P[4].x - J.shR.x), P[4].y - J.shR.y));
-      drawWeaponShape(ctx, cfg.weapon, cfg, {}, 0);
+      frame(gp.x, gp.y, ga);
+      if (pose && pose.weaponSwing) ctx.rotate(-pose.weaponSwing);
+      // a living dummy keeps its bow and staff upright, like drawDummy does
+      drawWeaponShape(ctx, cfg.weapon, cfg, pose || {}, pose ? -ga * f : 0);
       ctx.restore();
     }
     limb(baked('armr', team), J.shR, P[4], RIG.armW, RIG.armLen);
