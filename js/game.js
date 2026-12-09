@@ -1279,24 +1279,62 @@
       S.cam = approach(S.cam, clamp(S.ctrl.x + S.ctrl.facing * 180 - VW / 2, 0, WORLD_W - VW), dt * 0.6);
       return;
     }
-    var mine = S.units.filter(function (u) { return u.side === 'player' && !u.dead; });
-    var target;
-    if (mine.length) {
-      var lead = mine.reduce(function (a, b) { return a.x > b.x ? a : b; });
-      var foe = S.units.filter(function (u) { return u.side === 'enemy' && !u.dead; })
-        .reduce(function (a, b) { return (!a || b.x < a.x) ? b : a; }, null);
-      target = foe ? (lead.x + foe.x) / 2 : lead.x + 260;
-    } else {
-      target = PLAYER_X + 320;
-    }
-    target = clamp(target - VW / 2, 0, WORLD_W - VW);
-    if (S.camManual > 0) {
-      S.camManual -= dt;
-      S.cam = clamp(S.cam, 0, WORLD_W - VW);
-    } else {
-      S.cam = approach(S.cam, target, dt);
-    }
+    // no auto-follow: the camera stays where the player puts it (drag, keys, mini map)
+    S.cam = clamp(S.cam, 0, WORLD_W - VW);
   }
+
+  // The mini map: the whole battlefield in one strip. Click or drag on it to move the camera.
+  var mini = document.getElementById('mini');
+  var mctx = mini.getContext('2d');
+  function drawMini() {
+    var r = mini.getBoundingClientRect();
+    if (!r.width) return;
+    var w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+    if (mini.width !== w || mini.height !== h) { mini.width = w; mini.height = h; }
+    var k = w / WORLD_W, gy = h * 0.72;
+    mctx.setTransform(1, 0, 0, 1, 0, 0);
+    mctx.clearRect(0, 0, w, h);
+    mctx.fillStyle = 'rgba(80,150,70,0.85)';
+    mctx.fillRect(0, gy, w, h - gy);
+    MINES.forEach(function (m) {
+      mctx.fillStyle = m.gem ? '#a78bfa' : '#facc15';
+      [PLAYER_X + m.off, ENEMY_X - m.off].forEach(function (x) { mctx.fillRect(x * k - 2 * dpr, gy - 3 * dpr, 4 * dpr, 3 * dpr); });
+    });
+    [[S.pStatue, '#2F6BFF'], [S.eStatue, '#E8262B']].forEach(function (p) {
+      if (!p[0]) return;
+      var x = (p[0].rag ? p[0].rag.hipX() : p[0].x) * k;
+      mctx.fillStyle = p[1];
+      mctx.fillRect(x - 4 * dpr, gy - h * 0.55, 8 * dpr, h * 0.55);
+    });
+    if (S.state === 'play') {
+      mctx.fillStyle = '#FFD23F';
+      mctx.fillRect(S.rallyX * k - dpr, gy - h * 0.5, 2 * dpr, h * 0.5);
+    }
+    S.units.forEach(function (u) {
+      if (u.dead) return;
+      var x = (u.rag ? u.rag.hipX() : u.x) * k;
+      var sz = Math.max(2 * dpr, h * (u.key === 'miner' ? 0.08 : u.key === 'giant' ? 0.18 : 0.12));
+      mctx.fillStyle = u.side === 'player' ? (u === S.ctrl ? '#FFD23F' : '#7ab4ff') : '#ff6b6b';
+      mctx.fillRect(x - sz / 2, gy - sz - (u.key === 'miner' ? 0 : h * 0.04), sz, sz);
+    });
+    mctx.strokeStyle = 'rgba(255,255,255,0.95)';
+    mctx.lineWidth = 1.5 * dpr;
+    mctx.strokeRect(S.cam * k + dpr, dpr, VW * k - 2 * dpr, h - 2 * dpr);
+  }
+  function miniJump(e) {
+    var r = mini.getBoundingClientRect();
+    S.cam = clamp((e.clientX - r.left) / r.width * WORLD_W - VW / 2, 0, WORLD_W - VW);
+  }
+  mini.addEventListener('pointerdown', function (e) {
+    e.preventDefault(); e.stopPropagation();
+    if (S.ctrl) return;
+    mini.setPointerCapture(e.pointerId);
+    mini.dragging = true;
+    miniJump(e);
+  });
+  mini.addEventListener('pointermove', function (e) { if (mini.dragging) miniJump(e); });
+  mini.addEventListener('pointerup', function () { mini.dragging = false; });
+  mini.addEventListener('pointercancel', function () { mini.dragging = false; });
 
   /* -------------------------------------------------------------- rendering */
   function drawSky(lv) {
@@ -1896,6 +1934,7 @@
       ctx.restore();
     }
 
+    drawMini();
     syncHud();
   }
 

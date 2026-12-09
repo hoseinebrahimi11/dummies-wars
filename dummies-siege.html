@@ -26,7 +26,8 @@ canvas{width:100%;height:100%;display:block}
 .sbar.e .fill{background:linear-gradient(90deg,#E8262B,#ff7b6b)}
 .sbar.e .lab{text-align:right}
 
-#hint{position:absolute;left:50%;top:5.4em;transform:translateX(-50%);color:#fff;background:rgba(20,16,8,.7);padding:.35em 1em;border-radius:1em;font-size:.95em;opacity:0;transition:opacity .4s}
+#mini{position:absolute;left:50%;top:3.5em;transform:translateX(-50%);width:min(33.4em,56vw);height:2.6em;pointer-events:auto;cursor:pointer;touch-action:none;background:rgba(24,18,10,.6);border:.14em solid rgba(255,210,63,.55);border-radius:.5em}
+#hint{position:absolute;left:50%;top:6.8em;transform:translateX(-50%);color:#fff;background:rgba(20,16,8,.7);padding:.35em 1em;border-radius:1em;font-size:.95em;opacity:0;transition:opacity .4s}
 #hint.show{opacity:1}
 #mute{position:absolute;left:.9em;top:6.4em;pointer-events:auto;width:2.4em;height:2.4em;border-radius:50%;border:.15em solid rgba(255,210,63,.55);background:rgba(24,18,10,.72);color:#ffe9b0;font-size:1em;cursor:pointer;padding:0}
 
@@ -121,6 +122,7 @@ body.ctrl #pad{display:flex}
       <div class="sbar p"><div class="lab"><span>Your dummy</span><span id="pHpT">100%</span></div><div class="track"><div class="fill" id="pHp"></div></div></div>
       <div class="sbar e"><div class="lab"><span id="eHpT">100%</span><span>Enemy nation</span></div><div class="track"><div class="fill" id="eHp"></div></div></div>
     </div>
+    <canvas id="mini" aria-label="Mini map"></canvas>
     <div id="hint"></div>
     <button id="mute" aria-label="Sound on/off">🔊</button>
   </div>
@@ -140,7 +142,7 @@ body.ctrl #pad{display:flex}
     <p class="sub">Mine gold, build an army of floppy dummies, and <b>smash the enemy nation's dummy statue</b>.<br>Pick your enemy below.</p>
     <div class="nations" id="nations"></div>
     <button class="btn" id="play">INVADE!</button>
-    <p id="credit" style="display:block !important;visibility:visible !important;opacity:1 !important;margin:.8em 0 0 !important;font-size:.85em !important;color:#6b5636 !important">Created by: DoonDookStudio · <span id="ver">v0.2.4</span></p>
+    <p id="credit" style="display:block !important;visibility:visible !important;opacity:1 !important;margin:.8em 0 0 !important;font-size:.85em !important;color:#6b5636 !important">Created by: DoonDookStudio · <span id="ver">v0.2.5</span></p>
   </div></div>
 
   <div id="shop" class="ov" style="display:none"><div class="card">
@@ -2564,24 +2566,62 @@ body.ctrl #pad{display:flex}
       S.cam = approach(S.cam, clamp(S.ctrl.x + S.ctrl.facing * 180 - VW / 2, 0, WORLD_W - VW), dt * 0.6);
       return;
     }
-    var mine = S.units.filter(function (u) { return u.side === 'player' && !u.dead; });
-    var target;
-    if (mine.length) {
-      var lead = mine.reduce(function (a, b) { return a.x > b.x ? a : b; });
-      var foe = S.units.filter(function (u) { return u.side === 'enemy' && !u.dead; })
-        .reduce(function (a, b) { return (!a || b.x < a.x) ? b : a; }, null);
-      target = foe ? (lead.x + foe.x) / 2 : lead.x + 260;
-    } else {
-      target = PLAYER_X + 320;
-    }
-    target = clamp(target - VW / 2, 0, WORLD_W - VW);
-    if (S.camManual > 0) {
-      S.camManual -= dt;
-      S.cam = clamp(S.cam, 0, WORLD_W - VW);
-    } else {
-      S.cam = approach(S.cam, target, dt);
-    }
+    // no auto-follow: the camera stays where the player puts it (drag, keys, mini map)
+    S.cam = clamp(S.cam, 0, WORLD_W - VW);
   }
+
+  // The mini map: the whole battlefield in one strip. Click or drag on it to move the camera.
+  var mini = document.getElementById('mini');
+  var mctx = mini.getContext('2d');
+  function drawMini() {
+    var r = mini.getBoundingClientRect();
+    if (!r.width) return;
+    var w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+    if (mini.width !== w || mini.height !== h) { mini.width = w; mini.height = h; }
+    var k = w / WORLD_W, gy = h * 0.72;
+    mctx.setTransform(1, 0, 0, 1, 0, 0);
+    mctx.clearRect(0, 0, w, h);
+    mctx.fillStyle = 'rgba(80,150,70,0.85)';
+    mctx.fillRect(0, gy, w, h - gy);
+    MINES.forEach(function (m) {
+      mctx.fillStyle = m.gem ? '#a78bfa' : '#facc15';
+      [PLAYER_X + m.off, ENEMY_X - m.off].forEach(function (x) { mctx.fillRect(x * k - 2 * dpr, gy - 3 * dpr, 4 * dpr, 3 * dpr); });
+    });
+    [[S.pStatue, '#2F6BFF'], [S.eStatue, '#E8262B']].forEach(function (p) {
+      if (!p[0]) return;
+      var x = (p[0].rag ? p[0].rag.hipX() : p[0].x) * k;
+      mctx.fillStyle = p[1];
+      mctx.fillRect(x - 4 * dpr, gy - h * 0.55, 8 * dpr, h * 0.55);
+    });
+    if (S.state === 'play') {
+      mctx.fillStyle = '#FFD23F';
+      mctx.fillRect(S.rallyX * k - dpr, gy - h * 0.5, 2 * dpr, h * 0.5);
+    }
+    S.units.forEach(function (u) {
+      if (u.dead) return;
+      var x = (u.rag ? u.rag.hipX() : u.x) * k;
+      var sz = Math.max(2 * dpr, h * (u.key === 'miner' ? 0.08 : u.key === 'giant' ? 0.18 : 0.12));
+      mctx.fillStyle = u.side === 'player' ? (u === S.ctrl ? '#FFD23F' : '#7ab4ff') : '#ff6b6b';
+      mctx.fillRect(x - sz / 2, gy - sz - (u.key === 'miner' ? 0 : h * 0.04), sz, sz);
+    });
+    mctx.strokeStyle = 'rgba(255,255,255,0.95)';
+    mctx.lineWidth = 1.5 * dpr;
+    mctx.strokeRect(S.cam * k + dpr, dpr, VW * k - 2 * dpr, h - 2 * dpr);
+  }
+  function miniJump(e) {
+    var r = mini.getBoundingClientRect();
+    S.cam = clamp((e.clientX - r.left) / r.width * WORLD_W - VW / 2, 0, WORLD_W - VW);
+  }
+  mini.addEventListener('pointerdown', function (e) {
+    e.preventDefault(); e.stopPropagation();
+    if (S.ctrl) return;
+    mini.setPointerCapture(e.pointerId);
+    mini.dragging = true;
+    miniJump(e);
+  });
+  mini.addEventListener('pointermove', function (e) { if (mini.dragging) miniJump(e); });
+  mini.addEventListener('pointerup', function () { mini.dragging = false; });
+  mini.addEventListener('pointercancel', function () { mini.dragging = false; });
 
   /* -------------------------------------------------------------- rendering */
   function drawSky(lv) {
@@ -3181,6 +3221,7 @@ body.ctrl #pad{display:flex}
       ctx.restore();
     }
 
+    drawMini();
     syncHud();
   }
 
@@ -3939,7 +3980,7 @@ body.ctrl #pad{display:flex}
   show();
   // the credit must stay on screen
   var c = document.getElementById('credit');
-  if (!c || c.textContent.indexOf('DoonDookStudio') < 0) document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed !important;bottom:4px !important;right:6px !important;z-index:99999 !important;color:#fff !important;font:12px sans-serif !important">Created by: DoonDookStudio v0.2.4</div>');
+  if (!c || c.textContent.indexOf('DoonDookStudio') < 0) document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed !important;bottom:4px !important;right:6px !important;z-index:99999 !important;color:#fff !important;font:12px sans-serif !important">Created by: DoonDookStudio v0.2.5</div>');
 })();
 </script>
 </body>
