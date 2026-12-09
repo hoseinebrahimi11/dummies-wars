@@ -133,7 +133,7 @@
       clip: 'walk', clipT: rnd(0, 0.6), hitDone: false,
       atkCd: rnd(0.2, 0.7), animT: rnd(0, 1), walkPhase: Math.random(), stun: 0,
       mineT: 0, carry: 0, dead: false, deathT: 0,
-      flash: 0, dustT: 0, order: Math.random(),
+      flash: 0, dustT: 0, order: Math.random(), weapon: funnyWeapon(key, def),
       slow: 0
     };
     if (key === 'miner') {
@@ -338,7 +338,7 @@
     var dmg = dmgOf(u);
     var dir = target.x >= u.x ? 1 : -1;
     if (special) { specialHit(u, target, special, dmg, dir); return; }
-    var kick = meleeKick(u, dir);
+    var kick = weaponKick(u, meleeKick(u, dir), dir);
     if (Math.random() < CRIT && !(target.guardT > 0 || target.blocking)) {
       // a crit sends the poor dummy flying, cartoon style
       dmg *= 1.5;
@@ -346,6 +346,7 @@
       comicHit(target.x, target.y - 110 * target.scale);
     }
     hitUnit(target, dmg, u, kick);
+    weaponFx(u, target);
     if (def.aoe) {
       S.units.forEach(function (o) {
         if (o === target || o.dead || o.side === u.side) return;
@@ -398,6 +399,38 @@
       shake(7);
     }
     sfx('hit');
+  }
+
+  // Silly weapons: a dummy may show up with a rope, a snake, a rubber chicken...
+  var FUNNY = {
+    sword: ['sword', 'sword', 'rope', 'snake', 'chicken', 'fish', 'pan', 'baguette'],
+    spear: ['spear', 'spear', 'spear', 'plunger', 'broom'],
+    giant: ['club', 'club', 'fish', 'pan']
+  };
+  // sound, pop-up word, colour and an optional shove of their own
+  var WFX = {
+    rope: { s: 'crack', t: 'YANK!', c: '#d6b07a', kick: function (d) { return { vx: -d * 380, vy: -280 }; } },
+    snake: { s: 'hiss', t: 'HISSS!', c: '#4ade80', kick: function (d) { return { vx: d * 200, vy: -520, down: Math.random() < 0.3 ? 1 : 0 }; } },
+    chicken: { s: 'squawk', t: 'BAWK!', c: '#fde047' },
+    fish: { s: 'slap', t: 'SLAP!', c: '#7dd3fc', kick: function (d) { return { vx: d * 380, vy: -320, spin: d * 8, down: Math.random() < 0.2 ? 1 : 0 }; } },
+    pan: { s: 'clang', t: 'BONK!', c: '#e5e7eb', kick: function (d) { return { vx: d * 300, vy: -340, spin: d * 4, down: Math.random() < 0.3 ? 1 : 0 }; } },
+    baguette: { s: 'crunch', t: 'CRUNCH!', c: '#e2a65a' },
+    plunger: { s: 'plop', t: 'PLOP!', c: '#fca5a5', kick: function (d) { return { vx: -d * 300, vy: -220 }; } },
+    broom: { s: 'whoosh', t: 'SWISH!', c: '#eab308', kick: function (d) { return { vx: d * 300, vy: -240, spin: d * 5, down: Math.random() < 0.4 ? 1 : 0 }; } }
+  };
+  var SNAKE_YELP = ['EEK! A SNAKE!', 'Not snakes!', 'Get it off!'];
+  function funnyWeapon(key, def) { return FUNNY[key] ? pick(FUNNY[key]) : def.weapon; }
+  function weaponKick(u, kick, dir) {
+    var w = WFX[u.weapon];
+    return w && w.kick && u.key !== 'giant' ? w.kick(dir) : kick;
+  }
+  function weaponFx(u, t) {
+    var w = WFX[u.weapon];
+    if (!w) return;
+    sfx(w.s);
+    if (Math.random() < 0.4) floatText(t.x, t.y - 125 * t.scale, w.t, w.c);
+    if (u.weapon === 'chicken' || u.weapon === 'baguette') puff(t.x, t.y - 70 * t.scale, 5, u.weapon === 'chicken' ? '#ffffff' : '#e2a65a');
+    if (u.weapon === 'snake' && Math.random() < 0.3) say(t, pick(SNAKE_YELP));
   }
 
   // How hard each melee weapon shoves. Giant clubs knock dummies off their feet.
@@ -523,7 +556,7 @@
     if (t.def.weapon) {
       // the weapon goes flying, spinning end over end
       var hand = t.rag.p[4] || t.rag.p[1];
-      S.fx.push({ kind: 'prop', weapon: t.def.weapon, x: hand.x, y: hand.y, vx: kick.vx * 0.6 + rnd(-80, 80), vy: Math.min(-260, kick.vy * 0.8) - rnd(100, 260),
+      S.fx.push({ kind: 'prop', weapon: t.weapon || t.def.weapon, x: hand.x, y: hand.y, vx: kick.vx * 0.6 + rnd(-80, 80), vy: Math.min(-260, kick.vy * 0.8) - rnd(100, 260),
         spin: rnd(-14, 14), rot: 0, life: 3.2, t: 0, scale: t.scale, rest: false, gy: t.y });
       t.dropped = true;
     }
@@ -715,16 +748,23 @@
     var gy = target.y != null ? target.y : (target.air && u.y) || GROUND;
     var tx = target.x, ty = gy - 70 * (target.scale || 0.62);
     var kind = u.key === 'mage' ? 'fire' : 'arrow';
-    var speed = kind === 'fire' ? 470 : 780;
+    var silly = null;
+    if (u.key === 'archer') {
+      // archers are terrible shots, and now and then grab the wrong thing from the quiver
+      tx += rnd(-1, 1) * (Math.random() < 0.12 ? 260 : 60);
+      if (Math.random() < 0.25) silly = pick(AMMO);
+      if (Math.random() < 0.04) { tx = u.x + u.facing * rnd(20, 90); say(u, pick(['Oops!', 'Wrong way!', 'Heads up!'])); }
+    }
+    var speed = kind === 'fire' ? 470 : silly ? 560 : 780;
     var dx = tx - fromX, dy = ty - fromY;
     var dist = Math.max(60, Math.abs(dx));
     var time = dist / speed;
-    var g = kind === 'fire' ? 220 : 320;
+    var g = kind === 'fire' ? 220 : silly ? 520 : 320;
     var vx = dx / time;
     var vy = dy / time - 0.5 * g * time;
     S.shots.push({
       kind: kind, side: u.side, x: fromX, y: fromY, vx: vx, vy: vy, g: g,
-      dmg: dmgOf(u), aoe: u.def.aoe || 0, life: 3.5, t: 0, spin: 0, gy: gy
+      dmg: dmgOf(u), aoe: u.def.aoe || 0, life: 3.5, t: 0, spin: 0, gy: gy, silly: silly
     });
     if (u.key === 'archer') S.fx.push({ kind: 'dust', x: fromX, y: fromY, vx: 0, vy: 0, life: 0.15, t: 0, r: 6, color: '#fff' });
     sfx('shoot');
@@ -1256,9 +1296,46 @@
 
       var gy = p.gy || GROUND;
       if (!hit && (p.y >= gy || p.life <= 0 || p.x < 0 || p.x > WORLD_W)) {
-        if (p.kind === 'arrow' && p.y >= gy) S.fx.push({ kind: 'stuck', x: p.x, y: gy + 2, rot: Math.atan2(p.vy, p.vx), life: 3, t: 0 });
+        if (p.silly && p.y >= gy) sillyLand(p, gy);
+        else if (p.kind === 'arrow' && p.y >= gy) S.fx.push({ kind: 'stuck', x: p.x, y: gy + 2, rot: Math.atan2(p.vy, p.vx), life: 3, t: 0 });
         damage(p, p.x, gy);
       }
+    }
+  }
+
+  // Junk the archers throw instead of arrows, and what each one does on a hit.
+  var AMMO = ['chicken', 'boot', 'fish', 'pie', 'banana', 'plunger'];
+  function sillyHit(p, u, kick) {
+    var d = p.vx >= 0 ? 1 : -1, hy = u.y - 100 * u.scale;
+    if (p.silly === 'pie') {
+      sfx('splat'); puff(u.x, hy, 8, '#fff7ed');
+      S.fx.push({ kind: 'stuckon', what: 'pie', u: u, dir: d, life: 2.6, t: 0 });
+      if (Math.random() < 0.5) say(u, pick(['I can\'t see!', 'Mmm, cream!', 'My face!']));
+    } else if (p.silly === 'plunger') {
+      sfx('plop');
+      S.fx.push({ kind: 'stuckon', what: 'plunger', u: u, dir: d, life: 3, t: 0 });
+      floatText(u.x, hy - 20, 'PLOP!', '#fca5a5');
+    } else if (p.silly === 'banana') {
+      sfx('slip');
+      return { vx: d * 260, vy: -560, spin: -d * 7, down: 1 };
+    } else if (p.silly === 'boot') {
+      sfx('bonk'); floatText(u.x, hy - 20, 'BOOT!', '#fbbf24');
+      return { vx: d * 420, vy: -360, spin: d * 5, down: Math.random() < 0.4 ? 1 : 0 };
+    } else if (p.silly === 'chicken') {
+      sfx('squawk'); puff(u.x, hy, 6, '#ffffff');
+    } else if (p.silly === 'fish') {
+      sfx('slap'); floatText(u.x, hy - 20, 'SLAP!', '#7dd3fc');
+    }
+    return kick;
+  }
+  function sillyLand(p, gy) {
+    if (p.silly === 'banana' && S.events) {
+      S.events.push({ kind: 'banana', x: p.x, y: gy, h: 0, rot: 0, life: 20, t: 0 });
+    } else if (p.silly === 'pie') {
+      puff(p.x, gy, 6, '#fff7ed'); sfx('splat');
+    } else {
+      S.fx.push({ kind: 'prop', weapon: p.silly, x: p.x, y: gy - 4, vx: 0, vy: 0, spin: 0, rot: p.vx >= 0 ? 0.08 : Math.PI + 0.08,
+        life: 2.5, t: 0, scale: 0.55, rest: true, gy: gy });
     }
   }
 
@@ -1293,6 +1370,7 @@
         } else {
           kick = { vx: (p.vx >= 0 ? 1 : -1) * 260, vy: -120 };
         }
+        if (p.silly) kick = sillyHit(p, u, kick);
         hitUnit(u, p.dmg, { side: p.side, x: u.x - (p.vx >= 0 ? 1 : -1) * 60 }, kick);
       });
     } else {
@@ -1459,7 +1537,7 @@
       var f = S.fx[i];
       f.t += dt;
       if (f.kind === 'text') { f.y += f.vy * dt; f.vy *= 0.96; }
-      else if (f.kind === 'comic' || f.kind === 'stuck' || f.kind === 'bubble') { /* stays put */ }
+      else if (f.kind === 'comic' || f.kind === 'stuck' || f.kind === 'bubble' || f.kind === 'stuckon') { /* stays put */ }
       else if (f.kind === 'prop') {
         if (!f.rest) {
           f.vy += 1400 * dt;
@@ -1824,7 +1902,7 @@
       team: u.flash > 0 ? '#ffffff' : team.body,
       teamDark: u.flash > 0 ? '#ffd3cf' : team.dark,
       skin: team.skin, hair: team.hair, hairStyle: u.def.hairStyle || 0,
-      weapon: u.dropped ? null : u.def.weapon,
+      weapon: u.dropped ? null : u.weapon || u.def.weapon,
       shield: u.def.weapon === 'spear' ? (u.side === 'player' ? '#dbeafe' : '#fde2e2') : null,
       headImg: u.side === 'enemy' ? S.enemyHead : null,
       metal: team.metal, wood: '#8b5a2b',
@@ -1889,7 +1967,13 @@
     S.shots.forEach(function (p) {
       var x = p.x - S.cam, y = p.y;
       ctx.save();
-      if (p.kind === 'arrow') {
+      if (p.silly) {
+        ctx.translate(x, y);
+        ctx.rotate(p.spin * (p.vx >= 0 ? 1 : -1));
+        ctx.scale(0.8, 0.8);
+        ctx.translate(p.silly === 'pie' || p.silly === 'banana' || p.silly === 'boot' ? 0 : -40, 0);
+        drawProp(p.silly);
+      } else if (p.kind === 'arrow') {
         ctx.translate(x, y);
         ctx.rotate(Math.atan2(p.vy, p.vx));
         ctx.strokeStyle = '#f8fafc';
@@ -1942,6 +2026,27 @@
       ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(34, 0); ctx.stroke();
       ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.moveTo(34, -16); ctx.quadraticCurveTo(42, 0, 34, 16); ctx.stroke();
+    } else if (w === 'boot') {
+      ctx.fillStyle = '#92400e'; ctx.strokeStyle = '#2a1608'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(-14, -30); ctx.lineTo(6, -30); ctx.lineTo(6, -6); ctx.lineTo(26, -4); ctx.quadraticCurveTo(32, 8, 24, 10);
+      ctx.lineTo(-14, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#451a03'; ctx.fillRect(-14, 6, 40, 5);
+    } else if (w === 'pie') {
+      ctx.fillStyle = '#d97706'; ctx.strokeStyle = '#2a1608'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-24, -4); ctx.lineTo(24, -4); ctx.lineTo(18, 10); ctx.lineTo(-18, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff7ed';
+      ctx.beginPath(); ctx.arc(-14, -6, 9, Math.PI, 0); ctx.arc(0, -10, 11, Math.PI, 0); ctx.arc(14, -6, 9, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(0, -20, 4, 0, Math.PI * 2); ctx.fill();
+    } else if (w === 'banana') {
+      ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#2a1608'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-26, -8); ctx.quadraticCurveTo(0, 22, 26, -8); ctx.quadraticCurveTo(0, 8, -26, -8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#3f2a0c'; ctx.fillRect(24, -12, 5, 5);
+    } else if (w) {
+      // the funny weapons share their in-hand drawing, turned to lie along +x
+      ctx.save();
+      ctx.rotate(-Math.PI / 2);
+      drawWeaponShape(ctx, w, { wood: '#8b5a2b' }, {}, 0);
+      ctx.restore();
     }
   }
 
@@ -2007,6 +2112,22 @@
         ctx.rotate(f.rot);
         ctx.scale(f.scale, f.scale);
         drawProp(f.weapon);
+      } else if (f.kind === 'stuckon') {
+        // a cream pie on the face, or a plunger stuck to the head
+        var su = f.u, sb = su.rag || su.body;
+        ctx.globalAlpha = Math.min(1, a * 4);
+        ctx.translate((sb ? sb.p[2].x : su.x) - S.cam, sb ? sb.p[2].y : su.y - 110 * su.scale);
+        ctx.scale(su.scale, su.scale);
+        if (f.what === 'pie') {
+          ctx.fillStyle = '#fff7ed'; ctx.strokeStyle = 'rgba(42,22,8,0.5)'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(-f.dir * 14, 0, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(-f.dir * 8, 18 + f.t * 6, 5, 9, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(-f.dir * 22, 14 + f.t * 4, 4, 7, 0, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.rotate(-f.dir * Math.PI / 2);
+          ctx.translate(0, -100);
+          drawWeaponShape(ctx, 'plunger', { wood: '#8b5a2b' }, {}, 0);
+        }
       } else if (f.kind === 'bubble') {
         // speech bubble riding on the dummy's head
         var bu = f.u, hb = bu.rag || bu.body;

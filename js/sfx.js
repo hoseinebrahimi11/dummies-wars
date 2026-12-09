@@ -136,12 +136,22 @@
     slip: function () { tone('sine', 1500, 300, 0.45, 0.16); noise(4000, 2, 0.15, 0.1); },
     honk: function () { tone('square', 330, 300, 0.13, 0.12); tone('square', 262, 250, 0.2, 0.12, 0.15); },
     whistle: function () { tone('sine', 2200, 600, 1.1, 0.1); },
+    // funny weapons and junk ammo
+    squawk: function () { var b = 700 + Math.random() * 200; voice(b, b * 1.6, b * 0.7, 0.28, 0.16); voice(b * 1.2, b * 1.8, b, 0.18, 0.1); },
+    slap: function () { noise(2600, 1.5, 0.06, 0.45); tone('sine', 260, 90, 0.08, 0.25); },
+    clang: function () { tone('triangle', 1250, 1180, 0.45, 0.2); tone('square', 1870, 1800, 0.25, 0.06); tone('sine', 300, 120, 0.15, 0.3); },
+    hiss: function () { noise(6500, 2, 0.45, 0.14); },
+    crack: function () { noise(3200, 2.5, 0.04, 0.5); tone('square', 1800, 600, 0.05, 0.12); },
+    splat: function () { noise(500, 0.8, 0.18, 0.4); tone('sine', 200, 60, 0.15, 0.25); },
+    crunch: function () { noise(1800, 1, 0.04, 0.3); noise(1400, 1, 0.04, 0.3, 0.05); noise(2000, 1, 0.05, 0.25, 0.1); },
+    plop: function () { tone('sine', 180, 520, 0.09, 0.3); tone('sine', 520, 300, 0.06, 0.15, 0.08); },
     win: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone('triangle', f, f, 0.22, 0.25, i * 0.13); }); },
     lose: function () { [392, 330, 262, 196].forEach(function (f, i) { tone('triangle', f, f * 0.98, 0.3, 0.25, i * 0.18); }); }
   };
   // the minimum gap between two plays of one sound, so a big brawl is not a wall of noise
   var GAP = { hit: 0.05, thud: 0.07, boing: 0.06, boom: 0.12, shoot: 0.08, block: 0.07, coin: 0.12, bonk: 0.1, squeak: 0.15, whoosh: 0.12, wah: 0.25, pop: 0.08, spawn: 0.1, spell: 0.1, win: 1, lose: 1,
-    yelp: 0.12, hey: 0.4, taunt: 0.8, trip: 0.2, slide: 0.15, slip: 0.15, honk: 0.3, whistle: 1 };
+    yelp: 0.12, hey: 0.4, taunt: 0.8, trip: 0.2, slide: 0.15, slip: 0.15, honk: 0.3, whistle: 1,
+    squawk: 0.15, slap: 0.08, clang: 0.12, hiss: 0.3, crack: 0.08, splat: 0.1, crunch: 0.1, plop: 0.1 };
 
   global.SFX = {
     play: function (name) {

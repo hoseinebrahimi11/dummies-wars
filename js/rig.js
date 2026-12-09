@@ -221,6 +221,82 @@
       ctx.beginPath();
       ctx.moveTo(-20, 22); ctx.lineTo(14, 16); ctx.lineTo(20, 30); ctx.lineTo(-14, 40);
       ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else {
+      drawSillyWeapon(ctx, kind, wood);
+    }
+  }
+
+  // Funny melee weapons, built like the real ones: from the grip outwards on +y.
+  function wiggle(ctx, len, amp, speed, k) {
+    var t = (global.performance ? performance.now() : Date.now()) / 1000;
+    ctx.beginPath();
+    for (var y = -4; y <= len; y += 4) {
+      var x = Math.sin(y * k - t * speed) * amp * Math.max(0, y) / len;
+      if (y === -4) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    return Math.sin(len * k - t * speed) * amp;
+  }
+  function drawSillyWeapon(ctx, kind, wood) {
+    var out = '#2a1608';
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (kind === 'rope') {
+      ctx.strokeStyle = out; ctx.lineWidth = 7; var ex = wiggle(ctx, 96, 14, 16, 0.09); ctx.stroke();
+      ctx.strokeStyle = '#d6b07a'; ctx.lineWidth = 4; wiggle(ctx, 96, 14, 16, 0.09); ctx.stroke();
+      ctx.fillStyle = '#b8894e'; ctx.beginPath(); ctx.arc(ex, 98, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.lineWidth = 2; ctx.stroke();
+    } else if (kind === 'snake') {
+      ctx.strokeStyle = out; ctx.lineWidth = 11; var hx = wiggle(ctx, 78, 12, 10, 0.11); ctx.stroke();
+      ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 7; wiggle(ctx, 78, 12, 10, 0.11); ctx.stroke();
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2; ctx.setLineDash([3, 7]); wiggle(ctx, 78, 12, 10, 0.11); ctx.stroke(); ctx.setLineDash([]);
+      ctx.save(); ctx.translate(hx, 84);
+      var flick = Math.sin(Date.now() / 90) > 0.2;
+      if (flick) { ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(0, 16); ctx.lineTo(-3, 20); ctx.moveTo(0, 16); ctx.lineTo(3, 20); ctx.stroke(); }
+      ctx.fillStyle = '#22c55e'; ctx.strokeStyle = out; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(0, 0, 8, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-4, 2, 3, 0, Math.PI * 2); ctx.arc(4, 2, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(-4, 3, 1.4, 0, Math.PI * 2); ctx.arc(4, 3, 1.4, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    } else if (kind === 'chicken') {
+      // a rubber chicken held by its feet
+      ctx.strokeStyle = '#f97316'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-3, -6); ctx.lineTo(-3, 14); ctx.moveTo(3, -6); ctx.lineTo(3, 14); ctx.stroke();
+      ctx.fillStyle = '#fde047'; ctx.strokeStyle = out; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(0, 32, 13, 21, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(0, 48); ctx.quadraticCurveTo(6, 62, 0, 72); ctx.stroke();
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(-7, 78, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fde047'; ctx.strokeStyle = out; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 78, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.moveTo(4, 82); ctx.lineTo(10, 90); ctx.lineTo(-2, 86); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#111'; ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('x', 3, 79);
+    } else if (kind === 'fish') {
+      // a big floppy fish held by the tail
+      ctx.fillStyle = '#7dd3fc'; ctx.strokeStyle = out; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(-11, -6); ctx.lineTo(11, -6); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 42, 14, 34, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.moveTo(13, 40); ctx.lineTo(24, 32); ctx.lineTo(13, 52); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(5, 64, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(6, 65, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = out; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(-3, 72, 4, 0.3, 2.6); ctx.stroke();
+    } else if (kind === 'pan') {
+      ctx.fillStyle = '#3f3f46'; ctx.fillRect(-3.5, -12, 7, 44);
+      ctx.fillStyle = '#27272a'; ctx.strokeStyle = '#a1a1aa'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0, 54, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.ellipse(-7, 46, 6, 9, 0.5, 0, Math.PI * 2); ctx.fill();
+    } else if (kind === 'baguette') {
+      ctx.fillStyle = '#e2a65a'; ctx.strokeStyle = out; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(0, 40, 8, 52, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#f7d9a3'; ctx.lineWidth = 2.5;
+      for (var b = 0; b < 5; b++) { ctx.beginPath(); ctx.moveTo(-4, 8 + b * 15); ctx.lineTo(4, 16 + b * 15); ctx.stroke(); }
+    } else if (kind === 'plunger') {
+      ctx.fillStyle = wood; ctx.fillRect(-2.5, -16, 5, 86);
+      ctx.fillStyle = '#dc2626'; ctx.strokeStyle = out; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(-15, 90); ctx.quadraticCurveTo(-14, 66, 0, 66); ctx.quadraticCurveTo(14, 66, 15, 90); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (kind === 'broom') {
+      ctx.fillStyle = wood; ctx.fillRect(-2.5, -20, 5, 84);
+      ctx.fillStyle = '#eab308'; ctx.strokeStyle = out; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(-5, 62); ctx.lineTo(5, 62); ctx.lineTo(16, 100); ctx.lineTo(-16, 100); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#a16207'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-6, 70); ctx.lineTo(-10, 98); ctx.moveTo(0, 70); ctx.lineTo(0, 98); ctx.moveTo(6, 70); ctx.lineTo(10, 98); ctx.stroke();
     }
   }
 
@@ -284,7 +360,7 @@
 
     // Swing arc: a brief white streak that traces the weapon arm so a hit reads
     // even when a whole battle is on screen.
-    if (pose.trail > 0.02 && (cfg.weapon === 'sword' || cfg.weapon === 'club' || cfg.weapon === 'pick')) {
+    if (pose.trail > 0.02 && (cfg.weapon && !/^(bow|staff|spear)$/.test(cfg.weapon))) {
       ctx.save();
       ctx.translate(RIG.shoulderX, RIG.shoulderY);
       ctx.globalAlpha *= 0.45 * pose.trail;
@@ -381,7 +457,7 @@
     ctx.restore();
 
     limb(baked('legr', teamDark), J.legR, P[6], RIG.legW, RIG.legLen);
-    if (pose && pose.trail > 0.02 && (cfg.weapon === 'sword' || cfg.weapon === 'club' || cfg.weapon === 'pick')) {
+    if (pose && pose.trail > 0.02 && (cfg.weapon && !/^(bow|staff|spear)$/.test(cfg.weapon))) {
       var armA = Math.atan2((P[4].x - J.shR.x) * f, P[4].y - J.shR.y);
       ctx.save();
       ctx.translate(J.shR.x - camX, J.shR.y);
@@ -415,4 +491,5 @@
   global.loadArt = loadArt;
   global.tint = tint;
   global.drawDummy = drawDummy;
+  global.drawWeaponShape = drawWeaponShape;
 })(window);
