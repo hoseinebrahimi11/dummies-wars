@@ -130,7 +130,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     <div class="nations" id="nations"></div>
     <div class="diff" id="diff"></div>
     <button class="btn" id="play">INVADE!</button>
-    <p id="credit" style="display:block !important;visibility:visible !important;opacity:1 !important;margin:.8em 0 0 !important;font-size:.85em !important;color:#6b5636 !important">Created by: DoonDookStudio · <span id="ver">v0.2.12</span></p>
+    <p id="credit" style="display:block !important;visibility:visible !important;opacity:1 !important;margin:.8em 0 0 !important;font-size:.85em !important;color:#6b5636 !important">Created by: DoonDookStudio · <span id="ver">v0.2.13</span></p>
   </div></div>
 
   <div id="shop" class="ov" style="display:none"><div class="card">
@@ -679,6 +679,8 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   var JOLT = [0.3, 0.75, 1, 0.85, 0.85, 0.1, 0.1];
   // Share of the hip's sliding speed kept per step while standing (foot grip).
   var HIP_SLIDE = 0.9;
+  // Share of the constraint pull on the hip that the planted feet cancel.
+  var FOOT_GRIP = 0.85;
 
   function rot(ang, x, y) {
     var c = Math.cos(ang), s = Math.sin(ang);
@@ -788,6 +790,15 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   proto.drive = function (targets, facing, swing) {
     this.facing = facing;
     if (!this.drv) this.drv = { t: targets, pt: targets, n: 1, swing: swing, str: 1 };
+    var dx = targets[0].x - this.drv.pt[0].x, dy = targets[0].y - this.drv.pt[0].y;
+    if (dx * dx + dy * dy > 40 * 40) {
+      // the game teleported this dummy (spawn, statue exit): carry the body along
+      for (var i = 0; i < 7; i++) {
+        var q = this.p[i];
+        q.x += dx; q.ox += dx; q.y += dy; q.oy += dy;
+      }
+      this.drv.pt = targets;
+    }
     this.drv.t = targets;
     this.drv.swing = swing;
     this.asleep = false;
@@ -887,16 +898,19 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     var P = this.p, h2 = STEP * STEP, mix = drv.mix, str = drv.str;
     var a0 = drv.pt[0], b0 = drv.t[0];
     var fx = (b0.x - a0.x) / drv.n, fy = (b0.y - a0.y) / drv.n;
-    if (Math.abs(fx) > 40) fx = 0;
     var hip = P[0];
     var hvx = hip.x - hip.ox, hvy = hip.y - hip.oy;
     var hty = a0.y + (b0.y - a0.y) * mix;
     hip.ox = hip.x; hip.oy = hip.y;
     hip.x += hvx * HIP_SLIDE;
     hip.y += hvy * 0.8 + (hty - hip.y) * 0.12 * str + GRAVITY * h2;
-    // the walk is a displacement, not momentum: move the old spot too
-    hip.x += fx * str; hip.ox += fx * str;
-    hip.y += fy * str; hip.oy += fy * str;
+    // the walk is a displacement of the whole body, not momentum: move every
+    // point and its old spot, so the limbs do not drag the hip backwards
+    for (var w = 0; w < 7; w++) {
+      var pw = P[w];
+      pw.x += fx * str; pw.ox += fx * str;
+      pw.y += fy * str; pw.oy += fy * str;
+    }
     var tx0 = a0.x + (b0.x - a0.x) * mix;
     for (var i = 1; i < 7; i++) {
       var q = P[i], a = drv.pt[i], b = drv.t[i];
@@ -911,9 +925,21 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       q.x += vx * keep + (tx - q.x) * k;
       q.y += vy * keep + (ty - q.y) * k + GRAVITY * h2;
     }
+    // planted feet: the body's own sag and swings barely slide the hip
+    // (shoves still do, they come in as velocity)
+    var hx0 = hip.x;
     this.solve();
     this.solve();
+    hip.x = hx0 + (hip.x - hx0) * (1 - FOOT_GRIP * str);
     return 1;
+  };
+
+  // The game moved its foot spot by dx to match the body (u.x follows the hip):
+  // shift the last targets too, so that move is not fed forward again next frame.
+  proto.follow = function (dx) {
+    if (!this.drv) return;
+    var pt = this.drv.pt;
+    for (var i = 0; i < 7; i++) pt[i] = { x: pt[i].x + dx, y: pt[i].y };
   };
 
   // How far the torso leans off upright (radians, signed).
@@ -2586,7 +2612,9 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
         u.body.drive(tg, u.facing, swing);
         u.body.update(dt);
         // the body owns the dummy: wherever shoves and stumbles put the hip, u.x follows
-        u.x = clamp(u.x + u.body.hipX() - tg[0].x, 20, WORLD_W - 20);
+        var nx = clamp(u.x + u.body.hipX() - tg[0].x, 20, WORLD_W - 20);
+        u.body.follow(nx - u.x);
+        u.x = nx;
         var lim = u.key === 'giant' ? 1.6 : 1.05;
         if (Math.abs(u.body.tilt() - (wp.lean || 0) * u.facing) > lim && S.state === 'play') {
           // tipped past the point of no return: let go and fall over
@@ -2601,7 +2629,9 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
         var rt = Ragdoll.posePoints(u.x, u.y, u.scale, rag.facing, clipPose('idle', 0));
         rag.drive(rt, rag.facing, false);
         rag.update(dt);
-        u.x = clamp(u.x + rag.hipX() - rt[0].x, 20, WORLD_W - 20);
+        var rx = clamp(u.x + rag.hipX() - rt[0].x, 20, WORLD_W - 20);
+        rag.follow(rx - u.x);
+        u.x = rx;
         u.riseT += dt;
         if ((rag.drv.str >= 1 && Math.abs(rag.tilt()) < 0.35) || u.riseT > 2) {
           u.rag = null;
@@ -4333,7 +4363,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   show();
   // the credit must stay on screen
   var c = document.getElementById('credit');
-  if (!c || c.textContent.indexOf('DoonDookStudio') < 0) document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed !important;bottom:4px !important;right:6px !important;z-index:99999 !important;color:#fff !important;font:12px sans-serif !important">Created by: DoonDookStudio v0.2.12</div>');
+  if (!c || c.textContent.indexOf('DoonDookStudio') < 0) document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed !important;bottom:4px !important;right:6px !important;z-index:99999 !important;color:#fff !important;font:12px sans-serif !important">Created by: DoonDookStudio v0.2.13</div>');
 })();
 </script>
 </body>

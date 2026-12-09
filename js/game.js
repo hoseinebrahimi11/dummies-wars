@@ -1062,7 +1062,9 @@
         u.body.drive(tg, u.facing, swing);
         u.body.update(dt);
         // the body owns the dummy: wherever shoves and stumbles put the hip, u.x follows
-        u.x = clamp(u.x + u.body.hipX() - tg[0].x, 20, WORLD_W - 20);
+        var nx = clamp(u.x + u.body.hipX() - tg[0].x, 20, WORLD_W - 20);
+        u.body.follow(nx - u.x);
+        u.x = nx;
         var lim = u.key === 'giant' ? 1.6 : 1.05;
         if (Math.abs(u.body.tilt() - (wp.lean || 0) * u.facing) > lim && S.state === 'play') {
           // tipped past the point of no return: let go and fall over
@@ -1077,7 +1079,9 @@
         var rt = Ragdoll.posePoints(u.x, u.y, u.scale, rag.facing, clipPose('idle', 0));
         rag.drive(rt, rag.facing, false);
         rag.update(dt);
-        u.x = clamp(u.x + rag.hipX() - rt[0].x, 20, WORLD_W - 20);
+        var rx = clamp(u.x + rag.hipX() - rt[0].x, 20, WORLD_W - 20);
+        rag.follow(rx - u.x);
+        u.x = rx;
         u.riseT += dt;
         if ((rag.drv.str >= 1 && Math.abs(rag.tilt()) < 0.35) || u.riseT > 2) {
           u.rag = null;

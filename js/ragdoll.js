@@ -27,6 +27,8 @@
   var JOLT = [0.3, 0.75, 1, 0.85, 0.85, 0.1, 0.1];
   // Share of the hip's sliding speed kept per step while standing (foot grip).
   var HIP_SLIDE = 0.9;
+  // Share of the constraint pull on the hip that the planted feet cancel.
+  var FOOT_GRIP = 0.85;
 
   function rot(ang, x, y) {
     var c = Math.cos(ang), s = Math.sin(ang);
@@ -136,6 +138,15 @@
   proto.drive = function (targets, facing, swing) {
     this.facing = facing;
     if (!this.drv) this.drv = { t: targets, pt: targets, n: 1, swing: swing, str: 1 };
+    var dx = targets[0].x - this.drv.pt[0].x, dy = targets[0].y - this.drv.pt[0].y;
+    if (dx * dx + dy * dy > 40 * 40) {
+      // the game teleported this dummy (spawn, statue exit): carry the body along
+      for (var i = 0; i < 7; i++) {
+        var q = this.p[i];
+        q.x += dx; q.ox += dx; q.y += dy; q.oy += dy;
+      }
+      this.drv.pt = targets;
+    }
     this.drv.t = targets;
     this.drv.swing = swing;
     this.asleep = false;
@@ -235,16 +246,19 @@
     var P = this.p, h2 = STEP * STEP, mix = drv.mix, str = drv.str;
     var a0 = drv.pt[0], b0 = drv.t[0];
     var fx = (b0.x - a0.x) / drv.n, fy = (b0.y - a0.y) / drv.n;
-    if (Math.abs(fx) > 40) fx = 0;
     var hip = P[0];
     var hvx = hip.x - hip.ox, hvy = hip.y - hip.oy;
     var hty = a0.y + (b0.y - a0.y) * mix;
     hip.ox = hip.x; hip.oy = hip.y;
     hip.x += hvx * HIP_SLIDE;
     hip.y += hvy * 0.8 + (hty - hip.y) * 0.12 * str + GRAVITY * h2;
-    // the walk is a displacement, not momentum: move the old spot too
-    hip.x += fx * str; hip.ox += fx * str;
-    hip.y += fy * str; hip.oy += fy * str;
+    // the walk is a displacement of the whole body, not momentum: move every
+    // point and its old spot, so the limbs do not drag the hip backwards
+    for (var w = 0; w < 7; w++) {
+      var pw = P[w];
+      pw.x += fx * str; pw.ox += fx * str;
+      pw.y += fy * str; pw.oy += fy * str;
+    }
     var tx0 = a0.x + (b0.x - a0.x) * mix;
     for (var i = 1; i < 7; i++) {
       var q = P[i], a = drv.pt[i], b = drv.t[i];
@@ -259,9 +273,21 @@
       q.x += vx * keep + (tx - q.x) * k;
       q.y += vy * keep + (ty - q.y) * k + GRAVITY * h2;
     }
+    // planted feet: the body's own sag and swings barely slide the hip
+    // (shoves still do, they come in as velocity)
+    var hx0 = hip.x;
     this.solve();
     this.solve();
+    hip.x = hx0 + (hip.x - hx0) * (1 - FOOT_GRIP * str);
     return 1;
+  };
+
+  // The game moved its foot spot by dx to match the body (u.x follows the hip):
+  // shift the last targets too, so that move is not fed forward again next frame.
+  proto.follow = function (dx) {
+    if (!this.drv) return;
+    var pt = this.drv.pt;
+    for (var i = 0; i < 7; i++) pt[i] = { x: pt[i].x + dx, y: pt[i].y };
   };
 
   // How far the torso leans off upright (radians, signed).
