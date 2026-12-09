@@ -38,6 +38,7 @@
   // where a defensive stance parks the army
   var LINE_DEFEND = PLAYER_X + 700;   // default spot of the draggable rally flag
   var LINE_E_DEFEND = ENEMY_X - 700;
+  var BODY_W = 52;   // a dummy's width at scale 1 (that big head)
   var RANGED_BACK = 130;               // archers and mages stand this far behind the line
   var CRIT = 0.15;
   var COMIC = ['BONK!', 'POW!', 'WHAM!', 'BOING!', 'SMACK!', 'KAPOW!'];
@@ -408,6 +409,13 @@
     t.rag.drv = null;
     t.rag.push(kick.vx * 1.2, Math.max(-1150, kick.vy * 1.2 - 100), (kick.spin || 0) + dir * 3);
     t.rag.bowl = 2;
+    if (t.def.weapon) {
+      // the weapon goes flying, spinning end over end
+      var hand = t.rag.p[4] || t.rag.p[1];
+      S.fx.push({ kind: 'prop', weapon: t.def.weapon, x: hand.x, y: hand.y, vx: kick.vx * 0.6 + rnd(-80, 80), vy: Math.min(-260, kick.vy * 0.8) - rnd(100, 260),
+        spin: rnd(-14, 14), rot: 0, life: 3.2, t: 0, scale: t.scale, rest: false });
+      t.dropped = true;
+    }
     puff(t.x, GROUND, 10, '#d8d0be');
     sfx('thud');
     if (Math.random() < 0.35) {
@@ -471,14 +479,23 @@
       var o = S.units[j];
       if (o === u || o.dead || o.rag || o.side !== u.side || o.key === 'miner') continue;
       if (o.moved && o.facing === dir) continue;
+      // melee may squeeze past its own archers to take the front
+      if (o.def.ranged && !u.def.ranged) continue;
       var gap = (o.x - u.x) * dir;
-      if (gap > 0 && gap < 16 * (u.scale + o.scale) && Math.abs(o.y - u.y) < 26) return false;
+      if (gap > 0 && gap < BODY_W * (u.scale + o.scale) * 0.5 && Math.abs(o.y - u.y) < 26) return false;
     }
     u.moved = true;
     var mv = Math.min(spd(u) * dt, left);
     u.x += dir * mv;
+    var step0 = Math.floor(u.walkPhase * 2);
     u.walkPhase += mv / (STRIDE * u.scale);
     u.facing = dir;
+    if (u.key === 'giant' && Math.floor(u.walkPhase * 2) !== step0) {
+      // the ground trembles under a Big Dummy
+      puff(u.x + dir * 14, GROUND, 4, '#d8d0be');
+      if (Math.abs(u.x - S.cam - VW / 2) < VW / 2) shake(1.6);
+      sfx('thud');
+    }
     // feet scuff the bodies they walk over
     for (var c = 0; c < S.units.length; c++) {
       var b = S.units[c];
@@ -529,6 +546,7 @@
         if (u.clipT >= CLIPS.hit.dur) setClip(u, 'idle');
       }
 
+      if (u.clip === 'idle' && !u.rag && !u.dead && u.key !== 'miner' && Math.random() < dt * 0.06) u.hopT = 0.5;
       if (u === S.ctrl) { updateControlled(u, dt); continue; }
       if (u.clip === 'guard') {
         // an AI guard is a short flinch behind the shield, then back to work
@@ -598,7 +616,13 @@
       // out of reach of whatever is in front of it.
       var stepped = false;
       if (dist > stopReach + 6) {
-        stepped = walkTo(u, target.x + (target.x > u.x ? -stopReach : stopReach), dt);
+        var dest = target.x + (target.x > u.x ? -stopReach : stopReach);
+        if (u.def.ranged) {
+          // archers and mages shoot over the front rank, never walk ahead of it
+          var fm = frontMelee(u.side), fdir = u.side === 'player' ? 1 : -1;
+          if (fm !== null && (dest - (fm - fdir * 70)) * fdir > 0) dest = fm - fdir * 70;
+        }
+        if ((dest - u.x) * fdir_(u) > 0 || !u.def.ranged) stepped = walkTo(u, dest, dt);
         if (!stepped && u.clip === 'walk') setClip(u, 'idle');
       } else if (u.clip === 'walk') {
         setClip(u, 'idle');
@@ -617,15 +641,21 @@
       for (var k = i + 1; k < S.units.length; k++) {
         var v = S.units[k];
         if (v.dead || v.rag || v.side !== u.side || v.key === 'miner') continue;
-        // a loose crowd: dummies may stand shoulder to shoulder, never inside each other
-        var gapNeeded = 24 * (u.def.scale + v.def.scale) * 0.5 + 4;
+        // shoulder to shoulder, never inside each other
+        var gapNeeded = BODY_W * (u.def.scale + v.def.scale) * 0.5 + 2;
         var dx = v.x - u.x;
         if (Math.abs(dx) >= gapNeeded || Math.abs(v.y - u.y) > 24) continue;
         var overlap = gapNeeded - Math.abs(dx);
         var sgn = (dx || (v.order - u.order) || 1) > 0 ? 1 : -1;
         var uBusy = u.clip === 'attack' || u.clip === 'attack2' || u.clip === 'shoot' || u.clip === 'hit';
         var vBusy = v.clip === 'attack' || v.clip === 'attack2' || v.clip === 'shoot' || v.clip === 'hit';
-        var maxshove = 3;
+        var maxshove = Math.max(3, overlap * 0.35);
+        if (u.def.ranged !== v.def.ranged) {
+          // a shooter always steps back behind a melee friend
+          var sh = u.def.ranged ? u : v;
+          sh.x -= (sh.side === 'player' ? 1 : -1) * Math.min(overlap, 4);
+          continue;
+        }
         if (uBusy && !vBusy) v.x += Math.min(overlap, maxshove) * sgn;
         else if (vBusy && !uBusy) u.x -= Math.min(overlap, maxshove) * sgn;
         else {
@@ -702,7 +732,7 @@
     var dir = enemy ? -1 : 1;                 // statue -> mines
     var m = MINES[u.mine || 0];
     var base = enemy ? ENEMY_X : PLAYER_X;
-    var mineX = base + dir * (m.off - 52);
+    var mineX = base + dir * (m.off - 52 - (u.order - 0.5) * 34);
     var homeX = base + dir * 42;
     var step;
     if (u.state === 'toMine') {
@@ -985,6 +1015,7 @@
       }
 
       if (!hit && (p.y >= GROUND || p.life <= 0 || p.x < 0 || p.x > WORLD_W)) {
+        if (p.kind === 'arrow' && p.y >= GROUND) S.fx.push({ kind: 'stuck', x: p.x, y: GROUND + 2, rot: Math.atan2(p.vy, p.vx), life: 3, t: 0 });
         damage(p, p.x, GROUND);
       }
     }
@@ -1213,7 +1244,20 @@
         continue;
       }
       if (f.kind === 'text') { f.y += f.vy * dt; f.vy *= 0.96; }
-      else if (f.kind === 'comic') { /* stays put */ }
+      else if (f.kind === 'comic' || f.kind === 'stuck') { /* stays put */ }
+      else if (f.kind === 'prop') {
+        if (!f.rest) {
+          f.vy += 1400 * dt;
+          f.x += f.vx * dt;
+          f.y += f.vy * dt;
+          f.rot += f.spin * dt;
+          if (f.y >= GROUND - 4) {
+            f.y = GROUND - 4;
+            if (Math.abs(f.vy) < 180) { f.rest = true; f.rot = Math.round(f.rot / Math.PI) * Math.PI + 0.08; }
+            else { f.vy *= -0.35; f.vx *= 0.6; f.spin *= 0.5; sfx('block'); }
+          }
+        }
+      }
       else if (f.kind !== 'boom') { f.x += (f.vx || 0) * dt; f.y += (f.vy || 0) * dt; f.vy = (f.vy || 0) + (f.kind === 'spark' || f.kind === 'star' ? 700 : 60) * dt; }
       if (f.t >= f.life) S.fx.splice(i, 1);
     }
@@ -1537,7 +1581,7 @@
       team: u.flash > 0 ? '#ffffff' : team.body,
       teamDark: u.flash > 0 ? '#ffd3cf' : team.dark,
       skin: team.skin, hair: team.hair, hairStyle: u.def.hairStyle || 0,
-      weapon: u.def.weapon,
+      weapon: u.dropped ? null : u.def.weapon,
       shield: u.def.weapon === 'spear' ? (u.side === 'player' ? '#dbeafe' : '#fde2e2') : null,
       headImg: u.side === 'enemy' ? S.enemyHead : null,
       metal: team.metal, wood: '#8b5a2b',
@@ -1645,6 +1689,54 @@
     });
   }
 
+  // A dropped weapon, drawn lying along +x around its grip.
+  function drawProp(w) {
+    ctx.lineCap = 'round';
+    if (w === 'sword') {
+      ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(46, 0); ctx.stroke();
+      ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(0, 0); ctx.stroke();
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(0, 8); ctx.stroke();
+    } else if (w === 'spear' || w === 'staff') {
+      ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(50, 0); ctx.stroke();
+      ctx.fillStyle = w === 'spear' ? '#e5e7eb' : '#a855f7';
+      ctx.beginPath();
+      if (w === 'spear') { ctx.moveTo(66, 0); ctx.lineTo(50, -6); ctx.lineTo(50, 6); ctx.closePath(); }
+      else ctx.arc(54, 0, 8, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (w === 'club') {
+      ctx.strokeStyle = '#7a4a22'; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(20, 0); ctx.stroke();
+      ctx.fillStyle = '#8b5a2b';
+      ctx.beginPath(); ctx.ellipse(36, 0, 22, 12, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (w === 'bow') {
+      ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0, 0, 26, -1.2, 1.2); ctx.stroke();
+      ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(Math.cos(-1.2) * 26, Math.sin(-1.2) * 26); ctx.lineTo(Math.cos(1.2) * 26, Math.sin(1.2) * 26); ctx.stroke();
+    } else if (w === 'pick') {
+      ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(34, 0); ctx.stroke();
+      ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(34, -16); ctx.quadraticCurveTo(42, 0, 34, 16); ctx.stroke();
+    }
+  }
+
+  function fdir_(u) { return u.side === 'player' ? 1 : -1; }
+  // The most forward melee dummy of a side, or null when it has none on the field.
+  function frontMelee(side) {
+    var best = null, dir = side === 'player' ? 1 : -1;
+    for (var i = 0; i < S.units.length; i++) {
+      var o = S.units[i];
+      if (o.side !== side || o.dead || o.rag || o.def.ranged || o.key === 'miner' || o.inside) continue;
+      if (best === null || (o.x - best) * dir > 0) best = o.x;
+    }
+    return best;
+  }
+
   function starPath(r) {
     ctx.beginPath();
     for (var i = 0; i < 10; i++) {
@@ -1680,6 +1772,21 @@
         ctx.strokeText(f.text, 0, 0);
         ctx.fillStyle = '#ffd23f';
         ctx.fillText(f.text, 0, 0);
+      } else if (f.kind === 'stuck') {
+        ctx.globalAlpha = Math.min(1, a * 3);
+        ctx.translate(f.x - S.cam, f.y);
+        ctx.rotate(f.rot);
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(0, 0); ctx.stroke();
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(-24, -3, 7, 6);
+      } else if (f.kind === 'prop') {
+        ctx.globalAlpha = Math.min(1, a * 4);
+        ctx.translate(f.x - S.cam, f.y);
+        ctx.rotate(f.rot);
+        ctx.scale(f.scale, f.scale);
+        drawProp(f.weapon);
       } else if (f.kind === 'star') {
         ctx.translate(f.x - S.cam, f.y);
         ctx.rotate(f.t * 9);
