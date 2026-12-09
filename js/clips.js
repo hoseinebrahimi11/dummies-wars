@@ -106,6 +106,94 @@
       }
     },
 
+    // First-strike specials (melee only). `lunge` in [0,1] tells the game how far
+    // along the closing move the dummy is; `air` lifts the whole rig.
+    jumpAtk: {
+      dur: 1.0,
+      hitAt: 0.6,
+      pose: function (t) {
+        var crouch = t < 0.18 ? t / 0.18 : 0;
+        var air = t >= 0.18 && t < 0.6 ? Math.sin(((t - 0.18) / 0.42) * Math.PI) : 0;
+        var land = t >= 0.6 ? Math.max(0, 1 - (t - 0.6) / 0.3) : 0;
+        var arm = t < 0.45 ? -2.9 * easeOut(Math.min(1, t / 0.3)) : t < 0.62 ? -2.9 + 4.2 * ((t - 0.45) / 0.17) : 1.3 - 1.0 * ((t - 0.62) / 0.38);
+        return {
+          bob: crouch * 8 - air * 70 + land * 9,
+          lean: t < 0.45 ? -0.2 : 0.35 * (1 - Math.max(0, (t - 0.62) / 0.38)),
+          head: 0.1,
+          armR: arm,
+          armL: arm * 0.8,
+          legL: air ? -0.6 * air : 0.3 * (crouch + land),
+          legR: air ? 0.5 * air : -0.25 * (crouch + land),
+          sway: t > 0.45 && t < 0.7 ? 14 : 0,
+          trail: t > 0.45 && t < 0.72 ? 1 : 0,
+          weaponSwing: arm * 0.3
+        };
+      }
+    },
+
+    dashAtk: {
+      dur: 0.8,
+      hitAt: 0.45,
+      pose: function (t) {
+        var k = t < 0.25 ? t / 0.25 : t < 0.5 ? 1 : Math.max(0, 1 - (t - 0.5) / 0.5);
+        var thrust = t > 0.3 && t < 0.6 ? 1 : 0;
+        return {
+          bob: 4 * k,
+          lean: 0.45 * k,
+          head: 0.25 * k,
+          armR: thrust ? 1.5 : -0.6 * k,
+          armL: -0.9 * k,
+          legL: 0.7 * k,
+          legR: -0.6 * k,
+          sway: thrust * 22,
+          trail: thrust,
+          weaponSwing: thrust ? 0.5 : -0.2
+        };
+      }
+    },
+
+    spinAtk: {
+      dur: 1.0,
+      hitAt: 0.5,
+      pose: function (t) {
+        var spin = t > 0.2 && t < 0.75 ? (t - 0.2) / 0.55 : t >= 0.75 ? 1 : 0;
+        var a = -1.4 + spin * TAU;
+        return {
+          bob: -Math.sin(spin * Math.PI) * 10,
+          lean: Math.sin(spin * TAU) * 0.25,
+          head: 0.05,
+          armR: a,
+          armL: a + Math.PI,
+          legL: 0.3 * Math.sin(spin * TAU),
+          legR: -0.3 * Math.sin(spin * TAU),
+          sway: Math.sin(spin * TAU) * 10,
+          trail: spin > 0 && spin < 1 ? 1 : 0,
+          weaponSwing: 0.4
+        };
+      }
+    },
+
+    upperAtk: {
+      dur: 0.9,
+      hitAt: 0.45,
+      pose: function (t) {
+        var low = t < 0.35 ? t / 0.35 : 0;
+        var up = t >= 0.35 && t < 0.6 ? (t - 0.35) / 0.25 : t >= 0.6 ? Math.max(0, 1 - (t - 0.6) / 0.4) : 0;
+        return {
+          bob: low * 12 - up * 26,
+          lean: 0.3 * low - 0.25 * up,
+          head: -0.2 * up,
+          armR: 1.4 * low - 3.0 * up,
+          armL: -0.4,
+          legL: 0.4 * low - 0.3 * up,
+          legR: -0.3 * low + 0.2 * up,
+          sway: up * 12,
+          trail: up > 0 && t < 0.7 ? 1 : 0,
+          weaponSwing: -up * 0.6
+        };
+      }
+    },
+
     // Archer cycle: draw the string, hold, loose.
     shoot: {
       dur: 2.2,
