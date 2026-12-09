@@ -462,17 +462,16 @@
     rag.groundY = u.y + 6;
     rag.minX = 10;
     rag.maxX = WORLD_W - 10;
+    if (u.key === 'giant') rag.muscle = 1.8;
     return rag;
   }
 
   // Knock a living dummy flat. It lies there until updateRagdolls stands it up.
   function knock(u, kick) {
     if (!u.rag) u.rag = makeRag(u);
-    u.rag.pull = null;
     u.rag.drv = null;
     u.rag.push(kick.vx, kick.vy, kick.spin || 0);
     u.downT = 0;
-    u.kbv = 0;
     u.hitDone = true;
     u.special = null;
     sfx('boing');
@@ -500,7 +499,7 @@
       sfx('block');
       if (t.body) t.body.jolt(-t.facing * 160, -20);
       t.hp -= raw * (1 - armorOf(t));
-      if (t.hp > 0) { if (kick) t.kbv = (t.kbv || 0) + kick.vx * 0.35 / t.scale; return; }
+      if (t.hp > 0) { if (kick && t.body) t.body.shove(kick.vx * 0.5 / t.scale, 0); return; }
       killUnit(t, { vx: -t.facing * 220, vy: -260 });
       return;
     }
@@ -517,7 +516,7 @@
     if (kick) {
       if (kick.down && (t.key !== 'giant' || kick.down === 2)) knock(t, kick);
       else if (t.rag) t.rag.push(kick.vx * 0.5, kick.vy * 0.5, 0);
-      else t.kbv = (t.kbv || 0) + kick.vx * 0.35 / t.scale;
+      else if (t.body) t.body.shove(kick.vx * 0.7 / t.scale, Math.min(0, kick.vy) * 0.3);
     }
     // every hit rocks the standing body: the head snaps back, the arms fly
     if (!t.rag && t.body) t.body.jolt(kick ? kick.vx * 2 : 420 * dir, kick ? Math.min(0, kick.vy) * 0.6 : -120);
@@ -549,7 +548,6 @@
     t.special = null;
     t.deathT = 0;
     if (!t.rag) t.rag = makeRag(t);
-    t.rag.pull = null;
     t.rag.drv = null;
     t.rag.push(kick.vx * 1.2, Math.max(-1150, kick.vy * 1.2 - 100), (kick.spin || 0) + dir * 3);
     t.rag.bowl = 2;
@@ -893,11 +891,6 @@
         continue;
       }
       if (u.rag) continue;           // knocked down: the ragdoll owns this dummy
-      if (u.kbv) {
-        u.x += u.kbv * dt;
-        u.kbv *= Math.pow(0.002, dt);
-        if (Math.abs(u.kbv) < 4) u.kbv = 0;
-      }
       if (u.walkPhase == null) u.walkPhase = Math.random();
 
       if (isSwing(u.clip)) {
@@ -1065,8 +1058,33 @@
           u.body.jolt(rnd(-170, 170) * big, rnd(-70, 10) * big);
           u.wobT = rnd(0.3, 1.1);
         }
-        u.body.drive(Ragdoll.posePoints(u.x, u.y, u.scale, u.facing, wp), u.facing, swing);
+        var tg = Ragdoll.posePoints(u.x, u.y, u.scale, u.facing, wp);
+        u.body.drive(tg, u.facing, swing);
         u.body.update(dt);
+        // the body owns the dummy: wherever shoves and stumbles put the hip, u.x follows
+        u.x = clamp(u.x + u.body.hipX() - tg[0].x, 20, WORLD_W - 20);
+        var lim = u.key === 'giant' ? 1.6 : 1.05;
+        if (Math.abs(u.body.tilt() - (wp.lean || 0) * u.facing) > lim && S.state === 'play') {
+          // tipped past the point of no return: let go and fall over
+          knock(u, { vx: 0, vy: 0 });
+          if (Math.random() < 0.4) say(u, pick(YELLS));
+        }
+        continue;
+      }
+      if (rag.drv && !u.dead) {
+        // getting up: muscles grow back while gravity keeps pulling
+        rag.drv.str = Math.min(1, rag.drv.str + dt * 1.3);
+        var rt = Ragdoll.posePoints(u.x, u.y, u.scale, rag.facing, clipPose('idle', 0));
+        rag.drive(rt, rag.facing, false);
+        rag.update(dt);
+        u.x = clamp(u.x + rag.hipX() - rt[0].x, 20, WORLD_W - 20);
+        u.riseT += dt;
+        if ((rag.drv.str >= 1 && Math.abs(rag.tilt()) < 0.35) || u.riseT > 2) {
+          u.rag = null;
+          u.facing = rag.facing;
+          setClip(u, 'idle');
+          u.stun = 0.15;
+        }
         continue;
       }
       rag.update(dt);
@@ -1091,18 +1109,9 @@
 
       if (u.dead) continue;
       u.downT += dt;
-      if (rag.pull) {
-        u.riseT += dt;
-        if (u.riseT > 0.35) {
-          u.rag = null;
-          rag.pull = null;
-          u.facing = rag.facing;
-          setClip(u, 'idle');
-          u.stun = 0.15;
-        }
-      } else if ((u.downT > 0.9 && (rag.asleep || rag.still > 0.25)) || u.downT > 2.5) {
+      if ((u.downT > 0.9 && (rag.asleep || rag.still > 0.25)) || u.downT > 2.5) {
         u.x = clamp(u.x, 60, WORLD_W - 60);
-        rag.standUp(u.x, clipPose('idle', 0));
+        rag.standUp(Ragdoll.posePoints(u.x, u.y, u.scale, rag.facing, clipPose('idle', 0)));
         u.riseT = 0;
       }
     }

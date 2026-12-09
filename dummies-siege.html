@@ -130,7 +130,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     <div class="nations" id="nations"></div>
     <div class="diff" id="diff"></div>
     <button class="btn" id="play">INVADE!</button>
-    <p id="credit" style="display:block !important;visibility:visible !important;opacity:1 !important;margin:.8em 0 0 !important;font-size:.85em !important;color:#6b5636 !important">Created by: DoonDookStudio · <span id="ver">v0.2.11</span></p>
+    <p id="credit" style="display:block !important;visibility:visible !important;opacity:1 !important;margin:.8em 0 0 !important;font-size:.85em !important;color:#6b5636 !important">Created by: DoonDookStudio · <span id="ver">v0.2.12</span></p>
   </div></div>
 
   <div id="shop" class="ov" style="display:none"><div class="card">
@@ -673,10 +673,12 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   // The hip is stiff so the dummy stays where the game put it; head and hands are
   // loose, so they lag behind, flop and overshoot.
   // Tuned loose (Dummies Football style): stiff limbs swing floppily at the joints.
-  var DRIVE_K = [0.2, 0.036, 0.019, 0.017, 0.025, 0.15, 0.15];
+  var DRIVE_K = [0.2, 0.1, 0.06, 0.017, 0.025, 0.15, 0.15];
   var DRIVE_KEEP = [0.7, 0.9, 0.93, 0.93, 0.91, 0.72, 0.72];
   // How much of a jolt each point takes (the head wobbles most, feet stay planted).
   var JOLT = [0.3, 0.75, 1, 0.85, 0.85, 0.1, 0.1];
+  // Share of the hip's sliding speed kept per step while standing (foot grip).
+  var HIP_SLIDE = 0.9;
 
   function rot(ang, x, y) {
     var c = Math.cos(ang), s = Math.sin(ang);
@@ -691,8 +693,8 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     this.acc = 0;
     this.still = 0;            // seconds spent nearly motionless
     this.asleep = false;
-    this.pull = null;          // {targets, k} while standing back up
-    this.drv = null;           // {t, pt, n, swing} while alive and on its feet
+    this.drv = null;           // {t, pt, n, swing, str} while alive and on its feet
+    this.muscle = 1;           // giants are stronger
     this.dTorso = -RIG_REF().shoulderY * scale;
     this.dHead = (RIG_REF().shoulderY - RIG_REF().headY) * scale;
     this.armLen = RIG_REF().armLen * 0.92 * scale;
@@ -785,7 +787,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   // arm so a strike still lands where the clip aims it.
   proto.drive = function (targets, facing, swing) {
     this.facing = facing;
-    if (!this.drv) this.drv = { t: targets, pt: targets, n: 1, swing: swing };
+    if (!this.drv) this.drv = { t: targets, pt: targets, n: 1, swing: swing, str: 1 };
     this.drv.t = targets;
     this.drv.swing = swing;
     this.asleep = false;
@@ -856,7 +858,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
 
   proto.substep = function () {
     var P = this.p, h2 = STEP * STEP, g = this.groundY, moved = 0;
-    var pull = this.pull, drv = this.drv;
+    var drv = this.drv;
     if (drv) return this.driveStep(drv);
     for (var i = 0; i < 7; i++) {
       var q = P[i];
@@ -868,43 +870,71 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
         if (vy > 0) vy = vy > 1.5 ? -vy * BOUNCE : 0;
       }
       q.ox = q.x; q.oy = q.y;
-      if (pull) {
-        // spring each point to its standing target; gravity is off while rising
-        var t = pull.targets[i];
-        q.x += vx * 0.6 + (t.x - q.x) * pull.k;
-        q.y += vy * 0.6 + (t.y - q.y) * pull.k;
-      } else {
-        q.x += vx;
-        q.y += vy + GRAVITY * h2;
-      }
+      q.x += vx;
+      q.y += vy + GRAVITY * h2;
       moved += Math.abs(vx) + Math.abs(vy);
     }
-    if (!pull) for (var it = 0; it < 4; it++) this.solve();
+    for (var it = 0; it < 4; it++) this.solve();
     return moved;
   };
 
+  // Physics first: nothing is pinned to the animation. The hip only gets the
+  // walk fed forward (so u.x follows the body, not the other way round) plus a leg
+  // spring that holds it at standing height; every other point is a muscle pulling
+  // toward its pose spot relative to where the hip really is. A big enough shove
+  // tips the torso past balance() and the dummy falls over for real.
   proto.driveStep = function (drv) {
-    var P = this.p, h2 = STEP * STEP, mix = drv.mix;
-    // the whole-body move is fed forward, so walking does not drag the dummy back;
-    // only each limb's own swing lags behind
-    var fx = (drv.t[0].x - drv.pt[0].x) / drv.n, fy = (drv.t[0].y - drv.pt[0].y) / drv.n;
-    for (var i = 0; i < 7; i++) {
+    var P = this.p, h2 = STEP * STEP, mix = drv.mix, str = drv.str;
+    var a0 = drv.pt[0], b0 = drv.t[0];
+    var fx = (b0.x - a0.x) / drv.n, fy = (b0.y - a0.y) / drv.n;
+    if (Math.abs(fx) > 40) fx = 0;
+    var hip = P[0];
+    var hvx = hip.x - hip.ox, hvy = hip.y - hip.oy;
+    var hty = a0.y + (b0.y - a0.y) * mix;
+    hip.ox = hip.x; hip.oy = hip.y;
+    hip.x += hvx * HIP_SLIDE;
+    hip.y += hvy * 0.8 + (hty - hip.y) * 0.12 * str + GRAVITY * h2;
+    // the walk is a displacement, not momentum: move the old spot too
+    hip.x += fx * str; hip.ox += fx * str;
+    hip.y += fy * str; hip.oy += fy * str;
+    var tx0 = a0.x + (b0.x - a0.x) * mix;
+    for (var i = 1; i < 7; i++) {
       var q = P[i], a = drv.pt[i], b = drv.t[i];
-      var tx = a.x + (b.x - a.x) * mix, ty = a.y + (b.y - a.y) * mix;
-      var keep = DRIVE_KEEP[i], k = DRIVE_K[i];
+      // pose spot relative to the pose hip, hung on the real hip
+      var tx = hip.x + (a.x + (b.x - a.x) * mix) - tx0;
+      var ty = hip.y + (a.y + (b.y - a.y) * mix) - hty;
+      var keep = DRIVE_KEEP[i], k = DRIVE_K[i] * this.muscle;
       if (drv.swing && i === 4) { k = 0.16; keep = 0.8; }
+      if (str < 1) k = Math.max(k, 0.05) * str;   // getting up: weak, wobbly muscles
       var vx = q.x - q.ox, vy = q.y - q.oy;
       q.ox = q.x; q.oy = q.y;
-      q.x += vx * keep + (tx - q.x) * k + fx * (1 - keep);
-      q.y += vy * keep + (ty - q.y) * k + fy * (1 - keep) + GRAVITY * h2;
+      q.x += vx * keep + (tx - q.x) * k;
+      q.y += vy * keep + (ty - q.y) * k + GRAVITY * h2;
     }
     this.solve();
     this.solve();
     return 1;
   };
 
+  // How far the torso leans off upright (radians, signed).
+  proto.tilt = function () {
+    var hip = this.p[0], neck = this.p[1];
+    return Math.atan2(neck.x - hip.x, -(neck.y - hip.y));
+  };
+
+  // Shove the whole standing body (knockback): it really slides, and the upper
+  // body lags so the dummy may tip over.
+  proto.shove = function (vx, vy) {
+    for (var i = 0; i < 7; i++) {
+      var q = this.p[i];
+      var k = i === 0 ? 1 : i >= 5 ? 0.6 : 0.8;
+      q.ox -= vx * k * STEP;
+      q.oy -= (vy || 0) * k * STEP;
+    }
+  };
+
   proto.update = function (dt) {
-    if (this.asleep && !this.pull && !this.drv) return;
+    if (this.asleep && !this.drv) return;
     this.acc += dt;
     var moved = 0, n = 0;
     var steps = Math.floor(this.acc / STEP), drv = this.drv;
@@ -919,16 +949,17 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       if (n) drv.pt = drv.t;
       return;
     }
-    if (n && !this.pull) {
+    if (n) {
       // ~0.6 px/step summed over 7 points reads as "lying still"
       if (moved / n < 1.2 && this.lowestY() >= this.groundY - 1) this.still += dt; else this.still = 0;
       if (this.still > 0.5) this.asleep = true;
     }
   };
 
-  // Begin springing back to a standing pose at foot x.
-  proto.standUp = function (x, pose) {
-    this.pull = { targets: Ragdoll.posePoints(x, this.groundY, this.scale, this.facing, pose), k: 0.06 };
+  // Begin getting up: the muscles switch back on weak and grow (see drv.str),
+  // with gravity still pulling, so the dummy really struggles to its feet.
+  proto.standUp = function (targets) {
+    this.drv = { t: targets, pt: targets, n: 1, swing: false, str: 0 };
     this.wake();
   };
 
@@ -1955,17 +1986,16 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     rag.groundY = u.y + 6;
     rag.minX = 10;
     rag.maxX = WORLD_W - 10;
+    if (u.key === 'giant') rag.muscle = 1.8;
     return rag;
   }
 
   // Knock a living dummy flat. It lies there until updateRagdolls stands it up.
   function knock(u, kick) {
     if (!u.rag) u.rag = makeRag(u);
-    u.rag.pull = null;
     u.rag.drv = null;
     u.rag.push(kick.vx, kick.vy, kick.spin || 0);
     u.downT = 0;
-    u.kbv = 0;
     u.hitDone = true;
     u.special = null;
     sfx('boing');
@@ -1993,7 +2023,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       sfx('block');
       if (t.body) t.body.jolt(-t.facing * 160, -20);
       t.hp -= raw * (1 - armorOf(t));
-      if (t.hp > 0) { if (kick) t.kbv = (t.kbv || 0) + kick.vx * 0.35 / t.scale; return; }
+      if (t.hp > 0) { if (kick && t.body) t.body.shove(kick.vx * 0.5 / t.scale, 0); return; }
       killUnit(t, { vx: -t.facing * 220, vy: -260 });
       return;
     }
@@ -2010,7 +2040,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     if (kick) {
       if (kick.down && (t.key !== 'giant' || kick.down === 2)) knock(t, kick);
       else if (t.rag) t.rag.push(kick.vx * 0.5, kick.vy * 0.5, 0);
-      else t.kbv = (t.kbv || 0) + kick.vx * 0.35 / t.scale;
+      else if (t.body) t.body.shove(kick.vx * 0.7 / t.scale, Math.min(0, kick.vy) * 0.3);
     }
     // every hit rocks the standing body: the head snaps back, the arms fly
     if (!t.rag && t.body) t.body.jolt(kick ? kick.vx * 2 : 420 * dir, kick ? Math.min(0, kick.vy) * 0.6 : -120);
@@ -2042,7 +2072,6 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     t.special = null;
     t.deathT = 0;
     if (!t.rag) t.rag = makeRag(t);
-    t.rag.pull = null;
     t.rag.drv = null;
     t.rag.push(kick.vx * 1.2, Math.max(-1150, kick.vy * 1.2 - 100), (kick.spin || 0) + dir * 3);
     t.rag.bowl = 2;
@@ -2386,11 +2415,6 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
         continue;
       }
       if (u.rag) continue;           // knocked down: the ragdoll owns this dummy
-      if (u.kbv) {
-        u.x += u.kbv * dt;
-        u.kbv *= Math.pow(0.002, dt);
-        if (Math.abs(u.kbv) < 4) u.kbv = 0;
-      }
       if (u.walkPhase == null) u.walkPhase = Math.random();
 
       if (isSwing(u.clip)) {
@@ -2558,8 +2582,33 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
           u.body.jolt(rnd(-170, 170) * big, rnd(-70, 10) * big);
           u.wobT = rnd(0.3, 1.1);
         }
-        u.body.drive(Ragdoll.posePoints(u.x, u.y, u.scale, u.facing, wp), u.facing, swing);
+        var tg = Ragdoll.posePoints(u.x, u.y, u.scale, u.facing, wp);
+        u.body.drive(tg, u.facing, swing);
         u.body.update(dt);
+        // the body owns the dummy: wherever shoves and stumbles put the hip, u.x follows
+        u.x = clamp(u.x + u.body.hipX() - tg[0].x, 20, WORLD_W - 20);
+        var lim = u.key === 'giant' ? 1.6 : 1.05;
+        if (Math.abs(u.body.tilt() - (wp.lean || 0) * u.facing) > lim && S.state === 'play') {
+          // tipped past the point of no return: let go and fall over
+          knock(u, { vx: 0, vy: 0 });
+          if (Math.random() < 0.4) say(u, pick(YELLS));
+        }
+        continue;
+      }
+      if (rag.drv && !u.dead) {
+        // getting up: muscles grow back while gravity keeps pulling
+        rag.drv.str = Math.min(1, rag.drv.str + dt * 1.3);
+        var rt = Ragdoll.posePoints(u.x, u.y, u.scale, rag.facing, clipPose('idle', 0));
+        rag.drive(rt, rag.facing, false);
+        rag.update(dt);
+        u.x = clamp(u.x + rag.hipX() - rt[0].x, 20, WORLD_W - 20);
+        u.riseT += dt;
+        if ((rag.drv.str >= 1 && Math.abs(rag.tilt()) < 0.35) || u.riseT > 2) {
+          u.rag = null;
+          u.facing = rag.facing;
+          setClip(u, 'idle');
+          u.stun = 0.15;
+        }
         continue;
       }
       rag.update(dt);
@@ -2584,18 +2633,9 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
 
       if (u.dead) continue;
       u.downT += dt;
-      if (rag.pull) {
-        u.riseT += dt;
-        if (u.riseT > 0.35) {
-          u.rag = null;
-          rag.pull = null;
-          u.facing = rag.facing;
-          setClip(u, 'idle');
-          u.stun = 0.15;
-        }
-      } else if ((u.downT > 0.9 && (rag.asleep || rag.still > 0.25)) || u.downT > 2.5) {
+      if ((u.downT > 0.9 && (rag.asleep || rag.still > 0.25)) || u.downT > 2.5) {
         u.x = clamp(u.x, 60, WORLD_W - 60);
-        rag.standUp(u.x, clipPose('idle', 0));
+        rag.standUp(Ragdoll.posePoints(u.x, u.y, u.scale, rag.facing, clipPose('idle', 0)));
         u.riseT = 0;
       }
     }
@@ -4293,7 +4333,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   show();
   // the credit must stay on screen
   var c = document.getElementById('credit');
-  if (!c || c.textContent.indexOf('DoonDookStudio') < 0) document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed !important;bottom:4px !important;right:6px !important;z-index:99999 !important;color:#fff !important;font:12px sans-serif !important">Created by: DoonDookStudio v0.2.11</div>');
+  if (!c || c.textContent.indexOf('DoonDookStudio') < 0) document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed !important;bottom:4px !important;right:6px !important;z-index:99999 !important;color:#fff !important;font:12px sans-serif !important">Created by: DoonDookStudio v0.2.12</div>');
 })();
 </script>
 </body>

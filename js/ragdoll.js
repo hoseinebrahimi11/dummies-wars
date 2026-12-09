@@ -21,10 +21,12 @@
   // The hip is stiff so the dummy stays where the game put it; head and hands are
   // loose, so they lag behind, flop and overshoot.
   // Tuned loose (Dummies Football style): stiff limbs swing floppily at the joints.
-  var DRIVE_K = [0.2, 0.036, 0.019, 0.017, 0.025, 0.15, 0.15];
+  var DRIVE_K = [0.2, 0.1, 0.06, 0.017, 0.025, 0.15, 0.15];
   var DRIVE_KEEP = [0.7, 0.9, 0.93, 0.93, 0.91, 0.72, 0.72];
   // How much of a jolt each point takes (the head wobbles most, feet stay planted).
   var JOLT = [0.3, 0.75, 1, 0.85, 0.85, 0.1, 0.1];
+  // Share of the hip's sliding speed kept per step while standing (foot grip).
+  var HIP_SLIDE = 0.9;
 
   function rot(ang, x, y) {
     var c = Math.cos(ang), s = Math.sin(ang);
@@ -39,8 +41,8 @@
     this.acc = 0;
     this.still = 0;            // seconds spent nearly motionless
     this.asleep = false;
-    this.pull = null;          // {targets, k} while standing back up
-    this.drv = null;           // {t, pt, n, swing} while alive and on its feet
+    this.drv = null;           // {t, pt, n, swing, str} while alive and on its feet
+    this.muscle = 1;           // giants are stronger
     this.dTorso = -RIG_REF().shoulderY * scale;
     this.dHead = (RIG_REF().shoulderY - RIG_REF().headY) * scale;
     this.armLen = RIG_REF().armLen * 0.92 * scale;
@@ -133,7 +135,7 @@
   // arm so a strike still lands where the clip aims it.
   proto.drive = function (targets, facing, swing) {
     this.facing = facing;
-    if (!this.drv) this.drv = { t: targets, pt: targets, n: 1, swing: swing };
+    if (!this.drv) this.drv = { t: targets, pt: targets, n: 1, swing: swing, str: 1 };
     this.drv.t = targets;
     this.drv.swing = swing;
     this.asleep = false;
@@ -204,7 +206,7 @@
 
   proto.substep = function () {
     var P = this.p, h2 = STEP * STEP, g = this.groundY, moved = 0;
-    var pull = this.pull, drv = this.drv;
+    var drv = this.drv;
     if (drv) return this.driveStep(drv);
     for (var i = 0; i < 7; i++) {
       var q = P[i];
@@ -216,43 +218,71 @@
         if (vy > 0) vy = vy > 1.5 ? -vy * BOUNCE : 0;
       }
       q.ox = q.x; q.oy = q.y;
-      if (pull) {
-        // spring each point to its standing target; gravity is off while rising
-        var t = pull.targets[i];
-        q.x += vx * 0.6 + (t.x - q.x) * pull.k;
-        q.y += vy * 0.6 + (t.y - q.y) * pull.k;
-      } else {
-        q.x += vx;
-        q.y += vy + GRAVITY * h2;
-      }
+      q.x += vx;
+      q.y += vy + GRAVITY * h2;
       moved += Math.abs(vx) + Math.abs(vy);
     }
-    if (!pull) for (var it = 0; it < 4; it++) this.solve();
+    for (var it = 0; it < 4; it++) this.solve();
     return moved;
   };
 
+  // Physics first: nothing is pinned to the animation. The hip only gets the
+  // walk fed forward (so u.x follows the body, not the other way round) plus a leg
+  // spring that holds it at standing height; every other point is a muscle pulling
+  // toward its pose spot relative to where the hip really is. A big enough shove
+  // tips the torso past balance() and the dummy falls over for real.
   proto.driveStep = function (drv) {
-    var P = this.p, h2 = STEP * STEP, mix = drv.mix;
-    // the whole-body move is fed forward, so walking does not drag the dummy back;
-    // only each limb's own swing lags behind
-    var fx = (drv.t[0].x - drv.pt[0].x) / drv.n, fy = (drv.t[0].y - drv.pt[0].y) / drv.n;
-    for (var i = 0; i < 7; i++) {
+    var P = this.p, h2 = STEP * STEP, mix = drv.mix, str = drv.str;
+    var a0 = drv.pt[0], b0 = drv.t[0];
+    var fx = (b0.x - a0.x) / drv.n, fy = (b0.y - a0.y) / drv.n;
+    if (Math.abs(fx) > 40) fx = 0;
+    var hip = P[0];
+    var hvx = hip.x - hip.ox, hvy = hip.y - hip.oy;
+    var hty = a0.y + (b0.y - a0.y) * mix;
+    hip.ox = hip.x; hip.oy = hip.y;
+    hip.x += hvx * HIP_SLIDE;
+    hip.y += hvy * 0.8 + (hty - hip.y) * 0.12 * str + GRAVITY * h2;
+    // the walk is a displacement, not momentum: move the old spot too
+    hip.x += fx * str; hip.ox += fx * str;
+    hip.y += fy * str; hip.oy += fy * str;
+    var tx0 = a0.x + (b0.x - a0.x) * mix;
+    for (var i = 1; i < 7; i++) {
       var q = P[i], a = drv.pt[i], b = drv.t[i];
-      var tx = a.x + (b.x - a.x) * mix, ty = a.y + (b.y - a.y) * mix;
-      var keep = DRIVE_KEEP[i], k = DRIVE_K[i];
+      // pose spot relative to the pose hip, hung on the real hip
+      var tx = hip.x + (a.x + (b.x - a.x) * mix) - tx0;
+      var ty = hip.y + (a.y + (b.y - a.y) * mix) - hty;
+      var keep = DRIVE_KEEP[i], k = DRIVE_K[i] * this.muscle;
       if (drv.swing && i === 4) { k = 0.16; keep = 0.8; }
+      if (str < 1) k = Math.max(k, 0.05) * str;   // getting up: weak, wobbly muscles
       var vx = q.x - q.ox, vy = q.y - q.oy;
       q.ox = q.x; q.oy = q.y;
-      q.x += vx * keep + (tx - q.x) * k + fx * (1 - keep);
-      q.y += vy * keep + (ty - q.y) * k + fy * (1 - keep) + GRAVITY * h2;
+      q.x += vx * keep + (tx - q.x) * k;
+      q.y += vy * keep + (ty - q.y) * k + GRAVITY * h2;
     }
     this.solve();
     this.solve();
     return 1;
   };
 
+  // How far the torso leans off upright (radians, signed).
+  proto.tilt = function () {
+    var hip = this.p[0], neck = this.p[1];
+    return Math.atan2(neck.x - hip.x, -(neck.y - hip.y));
+  };
+
+  // Shove the whole standing body (knockback): it really slides, and the upper
+  // body lags so the dummy may tip over.
+  proto.shove = function (vx, vy) {
+    for (var i = 0; i < 7; i++) {
+      var q = this.p[i];
+      var k = i === 0 ? 1 : i >= 5 ? 0.6 : 0.8;
+      q.ox -= vx * k * STEP;
+      q.oy -= (vy || 0) * k * STEP;
+    }
+  };
+
   proto.update = function (dt) {
-    if (this.asleep && !this.pull && !this.drv) return;
+    if (this.asleep && !this.drv) return;
     this.acc += dt;
     var moved = 0, n = 0;
     var steps = Math.floor(this.acc / STEP), drv = this.drv;
@@ -267,16 +297,17 @@
       if (n) drv.pt = drv.t;
       return;
     }
-    if (n && !this.pull) {
+    if (n) {
       // ~0.6 px/step summed over 7 points reads as "lying still"
       if (moved / n < 1.2 && this.lowestY() >= this.groundY - 1) this.still += dt; else this.still = 0;
       if (this.still > 0.5) this.asleep = true;
     }
   };
 
-  // Begin springing back to a standing pose at foot x.
-  proto.standUp = function (x, pose) {
-    this.pull = { targets: Ragdoll.posePoints(x, this.groundY, this.scale, this.facing, pose), k: 0.06 };
+  // Begin getting up: the muscles switch back on weak and grow (see drv.str),
+  // with gravity still pulling, so the dummy really struggles to its feet.
+  proto.standUp = function (targets) {
+    this.drv = { t: targets, pt: targets, n: 1, swing: false, str: 0 };
     this.wake();
   };
 
