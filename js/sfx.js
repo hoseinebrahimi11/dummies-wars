@@ -82,6 +82,36 @@
     s.start(t, Math.random() * 0.3); s.stop(t + dur + 0.02);
   }
 
+  // a cartoon voice: a buzzy pitch slide through a mouth-shaped filter
+  function voice(f0, f1, f2, dur, vol) {
+    var t = ac.currentTime;
+    var o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.35);
+    o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    f.type = 'bandpass'; f.Q.value = 4;
+    f.frequency.setValueAtTime(700, t);
+    f.frequency.linearRampToValueAtTime(1500, t + dur * 0.4);
+    f.frequency.linearRampToValueAtTime(900, t + dur);
+    env(g, t, 0.01, vol, dur);
+    o.connect(f); f.connect(g); g.connect(master);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+
+  // a wobbly low buzz: the enemy blowing a raspberry
+  function raspberry() {
+    var t = ac.currentTime, dur = 0.55;
+    var o = ac.createOscillator(), lfo = ac.createOscillator(), lg = ac.createGain(), f = ac.createBiquadFilter(), g = ac.createGain();
+    o.type = 'sawtooth'; o.frequency.value = 95;
+    lfo.frequency.value = 28; lg.gain.value = 40;
+    lfo.connect(lg); lg.connect(o.frequency);
+    f.type = 'lowpass'; f.frequency.value = 900;
+    env(g, t, 0.02, 0.22, dur);
+    o.connect(f); f.connect(g); g.connect(master);
+    o.start(t); lfo.start(t); o.stop(t + dur + 0.02); lfo.stop(t + dur + 0.02);
+  }
+
   var SOUNDS = {
     hit: function () { noise(900 + Math.random() * 500, 1.2, 0.09, 0.35); tone('triangle', 220, 120, 0.08, 0.18); },
     thud: function () { tone('sine', 140, 50, 0.16, 0.5); noise(300, 0.8, 0.12, 0.25); },
@@ -97,11 +127,21 @@
     coin: function () { tone('square', 990, 990, 0.06, 0.08); tone('square', 1320, 1320, 0.12, 0.08, 0.06); },
     spawn: function () { tone('triangle', 330, 660, 0.12, 0.15); },
     spell: function () { tone('sawtooth', 300, 1200, 0.3, 0.12); noise(3000, 2, 0.3, 0.12); },
+    // dummy voices and cartoon noises
+    yelp: function () { var b = 380 + Math.random() * 260; voice(b, b * 1.9, b * 0.8, 0.32, 0.16); },
+    hey: function () { var b = 220 + Math.random() * 60; voice(b, b * 1.4, b * 1.1, 0.25, 0.14); },
+    taunt: function () { raspberry(); },
+    trip: function () { tone('sine', 900, 260, 0.35, 0.18); tone('triangle', 160, 80, 0.12, 0.3, 0.33); },
+    slide: function () { tone('sine', 500, 1600, 0.4, 0.14); },
+    slip: function () { tone('sine', 1500, 300, 0.45, 0.16); noise(4000, 2, 0.15, 0.1); },
+    honk: function () { tone('square', 330, 300, 0.13, 0.12); tone('square', 262, 250, 0.2, 0.12, 0.15); },
+    whistle: function () { tone('sine', 2200, 600, 1.1, 0.1); },
     win: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone('triangle', f, f, 0.22, 0.25, i * 0.13); }); },
     lose: function () { [392, 330, 262, 196].forEach(function (f, i) { tone('triangle', f, f * 0.98, 0.3, 0.25, i * 0.18); }); }
   };
   // the minimum gap between two plays of one sound, so a big brawl is not a wall of noise
-  var GAP = { hit: 0.05, thud: 0.07, boing: 0.06, boom: 0.12, shoot: 0.08, block: 0.07, coin: 0.12, bonk: 0.1, squeak: 0.15, whoosh: 0.12, wah: 0.25, pop: 0.08, spawn: 0.1, spell: 0.1, win: 1, lose: 1 };
+  var GAP = { hit: 0.05, thud: 0.07, boing: 0.06, boom: 0.12, shoot: 0.08, block: 0.07, coin: 0.12, bonk: 0.1, squeak: 0.15, whoosh: 0.12, wah: 0.25, pop: 0.08, spawn: 0.1, spell: 0.1, win: 1, lose: 1,
+    yelp: 0.12, hey: 0.4, taunt: 0.8, trip: 0.2, slide: 0.15, slip: 0.15, honk: 0.3, whistle: 1 };
 
   global.SFX = {
     play: function (name) {

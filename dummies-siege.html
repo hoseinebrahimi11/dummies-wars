@@ -130,7 +130,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     <div class="nations" id="nations"></div>
     <div class="diff" id="diff"></div>
     <button class="btn" id="play">INVADE!</button>
-    <p id="credit" style="display:block !important;visibility:visible !important;opacity:1 !important;margin:.8em 0 0 !important;font-size:.85em !important;color:#6b5636 !important">Created by: DoonDookStudio · <span id="ver">v0.2.9</span></p>
+    <p id="credit" style="display:block !important;visibility:visible !important;opacity:1 !important;margin:.8em 0 0 !important;font-size:.85em !important;color:#6b5636 !important">Created by: DoonDookStudio · <span id="ver">v0.2.10</span></p>
   </div></div>
 
   <div id="shop" class="ov" style="display:none"><div class="card">
@@ -585,7 +585,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   var STEP = 1 / 120;
   var GRAVITY = 2300;          // world px/s^2: dummies are light and floaty, but not moon-light
   var AIR = 0.995;             // per-step velocity kept in the air
-  var FRICTION = 0.55;         // share of sliding speed kept per grounded step
+  var FRICTION = 0.35;         // share of sliding speed kept per grounded step
   var BOUNCE = 0.28;
 
   // Contact radius per point, in rig units.
@@ -596,7 +596,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   // The hip is stiff so the dummy stays where the game put it; head and hands are
   // loose, so they lag behind, flop and overshoot.
   // Tuned loose (Dummies Football style): stiff limbs swing floppily at the joints.
-  var DRIVE_K = [0.22, 0.045, 0.024, 0.022, 0.03, 0.16, 0.16];
+  var DRIVE_K = [0.2, 0.036, 0.019, 0.017, 0.025, 0.15, 0.15];
   var DRIVE_KEEP = [0.7, 0.9, 0.93, 0.93, 0.91, 0.72, 0.72];
   // How much of a jolt each point takes (the head wobbles most, feet stay planted).
   var JOLT = [0.3, 0.75, 1, 0.85, 0.85, 0.1, 0.1];
@@ -787,7 +787,8 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       var grounded = q.y >= g - q.r - 0.5;
       if (grounded) {
         vx *= FRICTION;
-        if (vy > 0) vy = -vy * BOUNCE;
+        if (Math.abs(vx) < 0.25) vx = 0;   // a body on the ground stops instead of creeping
+        if (vy > 0) vy = vy > 1.5 ? -vy * BOUNCE : 0;
       }
       q.ox = q.x; q.oy = q.y;
       if (pull) {
@@ -843,8 +844,8 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     }
     if (n && !this.pull) {
       // ~0.6 px/step summed over 7 points reads as "lying still"
-      if (moved / n < 0.6) this.still += dt; else this.still = 0;
-      if (this.still > 0.8) this.asleep = true;
+      if (moved / n < 1.2 && this.lowestY() >= this.groundY - 1) this.still += dt; else this.still = 0;
+      if (this.still > 0.5) this.asleep = true;
     }
   };
 
@@ -951,6 +952,36 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     s.start(t, Math.random() * 0.3); s.stop(t + dur + 0.02);
   }
 
+  // a cartoon voice: a buzzy pitch slide through a mouth-shaped filter
+  function voice(f0, f1, f2, dur, vol) {
+    var t = ac.currentTime;
+    var o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.35);
+    o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    f.type = 'bandpass'; f.Q.value = 4;
+    f.frequency.setValueAtTime(700, t);
+    f.frequency.linearRampToValueAtTime(1500, t + dur * 0.4);
+    f.frequency.linearRampToValueAtTime(900, t + dur);
+    env(g, t, 0.01, vol, dur);
+    o.connect(f); f.connect(g); g.connect(master);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+
+  // a wobbly low buzz: the enemy blowing a raspberry
+  function raspberry() {
+    var t = ac.currentTime, dur = 0.55;
+    var o = ac.createOscillator(), lfo = ac.createOscillator(), lg = ac.createGain(), f = ac.createBiquadFilter(), g = ac.createGain();
+    o.type = 'sawtooth'; o.frequency.value = 95;
+    lfo.frequency.value = 28; lg.gain.value = 40;
+    lfo.connect(lg); lg.connect(o.frequency);
+    f.type = 'lowpass'; f.frequency.value = 900;
+    env(g, t, 0.02, 0.22, dur);
+    o.connect(f); f.connect(g); g.connect(master);
+    o.start(t); lfo.start(t); o.stop(t + dur + 0.02); lfo.stop(t + dur + 0.02);
+  }
+
   var SOUNDS = {
     hit: function () { noise(900 + Math.random() * 500, 1.2, 0.09, 0.35); tone('triangle', 220, 120, 0.08, 0.18); },
     thud: function () { tone('sine', 140, 50, 0.16, 0.5); noise(300, 0.8, 0.12, 0.25); },
@@ -966,11 +997,21 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     coin: function () { tone('square', 990, 990, 0.06, 0.08); tone('square', 1320, 1320, 0.12, 0.08, 0.06); },
     spawn: function () { tone('triangle', 330, 660, 0.12, 0.15); },
     spell: function () { tone('sawtooth', 300, 1200, 0.3, 0.12); noise(3000, 2, 0.3, 0.12); },
+    // dummy voices and cartoon noises
+    yelp: function () { var b = 380 + Math.random() * 260; voice(b, b * 1.9, b * 0.8, 0.32, 0.16); },
+    hey: function () { var b = 220 + Math.random() * 60; voice(b, b * 1.4, b * 1.1, 0.25, 0.14); },
+    taunt: function () { raspberry(); },
+    trip: function () { tone('sine', 900, 260, 0.35, 0.18); tone('triangle', 160, 80, 0.12, 0.3, 0.33); },
+    slide: function () { tone('sine', 500, 1600, 0.4, 0.14); },
+    slip: function () { tone('sine', 1500, 300, 0.45, 0.16); noise(4000, 2, 0.15, 0.1); },
+    honk: function () { tone('square', 330, 300, 0.13, 0.12); tone('square', 262, 250, 0.2, 0.12, 0.15); },
+    whistle: function () { tone('sine', 2200, 600, 1.1, 0.1); },
     win: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone('triangle', f, f, 0.22, 0.25, i * 0.13); }); },
     lose: function () { [392, 330, 262, 196].forEach(function (f, i) { tone('triangle', f, f * 0.98, 0.3, 0.25, i * 0.18); }); }
   };
   // the minimum gap between two plays of one sound, so a big brawl is not a wall of noise
-  var GAP = { hit: 0.05, thud: 0.07, boing: 0.06, boom: 0.12, shoot: 0.08, block: 0.07, coin: 0.12, bonk: 0.1, squeak: 0.15, whoosh: 0.12, wah: 0.25, pop: 0.08, spawn: 0.1, spell: 0.1, win: 1, lose: 1 };
+  var GAP = { hit: 0.05, thud: 0.07, boing: 0.06, boom: 0.12, shoot: 0.08, block: 0.07, coin: 0.12, bonk: 0.1, squeak: 0.15, whoosh: 0.12, wah: 0.25, pop: 0.08, spawn: 0.1, spell: 0.1, win: 1, lose: 1,
+    yelp: 0.12, hey: 0.4, taunt: 0.8, trip: 0.2, slide: 0.15, slip: 0.15, honk: 0.3, whistle: 1 };
 
   global.SFX = {
     play: function (name) {
@@ -1808,8 +1849,9 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     u.hitDone = true;
     u.special = null;
     sfx('boing');
-    if (Math.random() < 0.4) sfx('squeak');
-    if (Math.abs(kick.vx) > 500) sfx('whoosh');
+    sfx(Math.random() < 0.5 ? 'yelp' : 'squeak');
+    if (Math.abs(kick.vx) > 500) { sfx('whoosh'); sfx('slide'); }
+    if (Math.random() < 0.18) say(u, pick(YELLS));
   }
 
   function hitUnit(t, raw, from, kick) {
@@ -1851,7 +1893,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       else t.kbv = (t.kbv || 0) + kick.vx * 0.35 / t.scale;
     }
     // every hit rocks the standing body: the head snaps back, the arms fly
-    if (!t.rag && t.body) t.body.jolt(kick ? kick.vx * 1.5 : 300 * dir, kick ? Math.min(0, kick.vy) * 0.4 : -80);
+    if (!t.rag && t.body) t.body.jolt(kick ? kick.vx * 2 : 420 * dir, kick ? Math.min(0, kick.vy) * 0.6 : -120);
     if (t.rag) {
       spark(t.rag.p[1].x, t.rag.p[1].y, from && from.side === 'player' ? '#ffe9b0' : '#ff9c8f');
       return;
@@ -1875,6 +1917,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     var dir = kick.vx >= 0 ? 1 : -1;
     t.dead = true;
     t.hp = 0;
+    if (t.side === 'player' && t.key !== 'miner' && Math.random() < 0.12) shout('enemy', TAUNT_WIN);
     t.state = 'dead';
     t.special = null;
     t.deathT = 0;
@@ -1920,6 +1963,155 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       var k = 1 - Math.abs(dx) / r * 0.6;
       var d = dx >= 0 ? 1 : -1;
       u.rag.push(d * power * k, -lift * k, d * 4 * k);
+    });
+  }
+
+  // ---- Silly stuff: trips, banana peels, sky crates, runaway barrels, taunts ----
+  var YELLS = ['AAAH!', 'Mommy!', 'Not again!', 'Ouch!', 'Wheee!', 'My hat!', 'Why me?!'];
+  var TAUNT_GO = ['CHAAARGE!', 'Get them!', 'For the snacks!', 'You are toast!', 'Nyah nyah!'];
+  var TAUNT_RUN = ['Run away!', 'Nope nope nope', 'Tactical retreat!', 'I left the oven on!'];
+  var TAUNT_WIN = ['Ha ha!', 'Too easy!', 'Bonk!', 'Next!'];
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+
+  // A speech bubble over a dummy's head (a few at a time, so it stays readable).
+  function say(u, text) {
+    if (!u || u.dead) return;
+    var n = 0;
+    S.fx.forEach(function (f) { if (f.kind === 'bubble') n++; });
+    if (n >= 3) return;
+    S.fx.push({ kind: 'bubble', u: u, x: u.x, y: u.y, text: text, life: 1.7, t: 0 });
+  }
+  function shout(side, list) {
+    var front = null;
+    S.units.forEach(function (u) {
+      if (u.dead || u.rag || u.side !== side || u.key === 'miner') return;
+      if (!front || (side === 'enemy' ? u.x < front.x : u.x > front.x)) front = u;
+    });
+    if (front) { say(front, pick(list)); sfx(side === 'enemy' ? 'taunt' : 'hey'); }
+  }
+
+  // Walking dummies sometimes trip over their own feet, or slip on a peel.
+  function slipCheck(u, dir) {
+    if (u.rag || u.key === 'giant') return false;
+    for (var i = 0; i < S.events.length; i++) {
+      var e = S.events[i];
+      if (e.kind !== 'banana' || e.gone || e.h < 0 || Math.abs(e.x - u.x) > 14 || Math.abs(e.y - u.y) > 18) continue;
+      e.gone = true;
+      knock(u, { vx: dir * rnd(240, 340), vy: -rnd(520, 640), spin: -dir * 7 });
+      sfx('slip');
+      say(u, pick(['Whoa!', 'Banana!', 'Wheee!']));
+      return true;
+    }
+    if (Math.random() < 0.0008) {
+      knock(u, { vx: dir * rnd(150, 240), vy: -rnd(140, 220), spin: dir * rnd(2.5, 4) });
+      sfx('trip');
+      if (Math.random() < 0.5) say(u, pick(['Oops!', 'Who put that there?', 'I meant to do that']));
+      return true;
+    }
+    return false;
+  }
+
+  function startEvent() {
+    var kind = pick(['crate', 'barrel', 'banana', 'crate', 'banana']), lane = pick(LANES);
+    var x = rnd(PLAYER_X + 450, ENEMY_X - 450);
+    if (kind === 'crate') {
+      S.events.push({ kind: 'crate', x: x, y: lane, h: -VH, life: 22, t: 0 });
+      showHint('A gift crate is falling from the sky! First dummy to grab it gets the gold');
+      sfx('whistle');
+    } else if (kind === 'barrel') {
+      var d = Math.random() < 0.5 ? 1 : -1;
+      S.events.push({ kind: 'barrel', x: d > 0 ? PLAYER_X + 60 : ENEMY_X - 60, y: lane, h: 0, dir: d, rot: 0, life: 12, t: 0 });
+      showHint('Look out! A runaway barrel!');
+      sfx('honk');
+    } else {
+      for (var i = 0; i < 4; i++) S.events.push({ kind: 'banana', x: rnd(PLAYER_X + 380, ENEMY_X - 380), y: pick(LANES), h: -VH * rnd(0.5, 1), rot: rnd(0, 6), life: 40, t: 0 });
+      showHint('Banana peels! Watch your step');
+      sfx('slide');
+    }
+  }
+
+  function updateEvents(dt) {
+    S.evT -= dt;
+    if (S.evT <= 0) { startEvent(); S.evT = rnd(22, 36); }
+    for (var i = S.events.length - 1; i >= 0; i--) {
+      var e = S.events[i];
+      e.t += dt;
+      if (e.h < 0) e.h = Math.min(0, e.h + (e.kind === 'crate' ? 190 : 900) * dt);
+      if (e.kind === 'crate' && e.h === 0 && !e.gone) {
+        for (var j = 0; j < S.units.length; j++) {
+          var u = S.units[j];
+          if (u.dead || u.rag || u.key === 'miner' || Math.abs(u.x - e.x) > 30 || Math.abs(u.y - e.y) > 40) continue;
+          var gold = 150 + S.level * 20;
+          if (u.side === 'player') S.gold += gold; else S.enemyGold += gold;
+          floatText(e.x, e.y - 70, '+' + gold, u.side === 'player' ? '#ffe066' : '#ff8a8a');
+          say(u, pick(['Mine!', 'Shiny!', 'Yoink!']));
+          sfx('coin'); sfx('honk');
+          puff(e.x, e.y, 10, '#c8a26a');
+          e.gone = true;
+          break;
+        }
+      } else if (e.kind === 'barrel' && !e.gone) {
+        e.x += e.dir * 560 * dt;
+        e.rot += e.dir * 560 * dt / 34;
+        if (Math.random() < dt * 8) puff(e.x - e.dir * 20, e.y, 1, '#d8d0be');
+        for (var k = 0; k < S.units.length; k++) {
+          var o = S.units[k];
+          if (o.dead || o.rag || o.key === 'miner' || Math.abs(o.x - e.x) > 36 || Math.abs(o.y - e.y) > 30) continue;
+          var gi = o.key === 'giant' ? 0.5 : 1;
+          knock(o, { vx: e.dir * rnd(500, 760) * gi, vy: -rnd(560, 820) * gi, spin: e.dir * rnd(5, 9) });
+          sfx('bonk');
+          shake(3);
+        }
+        if ((e.dir > 0 && e.x > ENEMY_X - 40) || (e.dir < 0 && e.x < PLAYER_X + 40)) { e.gone = true; puff(e.x, e.y - 30, 14, '#a16207'); sfx('boom'); shake(5); }
+      }
+      if (e.gone || e.t > e.life) S.events.splice(i, 1);
+    }
+  }
+
+  function drawEvents() {
+    S.events.forEach(function (e) {
+      var x = e.x - S.cam;
+      if (x < -120 || x > VW + 120) return;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, e.life - e.t));
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath(); ctx.ellipse(x, e.y + 6, e.kind === 'banana' ? 14 : 30, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.translate(x, e.y + e.h);
+      ctx.lineWidth = 4; ctx.strokeStyle = '#2a1608'; ctx.lineJoin = 'round';
+      if (e.kind === 'crate') {
+        if (e.h < 0) {
+          // parachute
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath(); ctx.arc(0, -120, 60, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fff';
+          ctx.beginPath(); ctx.moveTo(0, -120); ctx.arc(0, -120, 60, Math.PI * 1.33, Math.PI * 1.66); ctx.closePath(); ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(-58, -120); ctx.lineTo(-22, -46); ctx.moveTo(58, -120); ctx.lineTo(22, -46); ctx.stroke();
+          ctx.lineWidth = 4;
+        }
+        ctx.translate(0, e.h === 0 ? -Math.abs(Math.sin(e.t * 4)) * 4 : 0);
+        ctx.fillStyle = '#c8873e';
+        ctx.fillRect(-26, -48, 52, 48); ctx.strokeRect(-26, -48, 52, 48);
+        ctx.beginPath(); ctx.moveTo(-26, -48); ctx.lineTo(26, 0); ctx.moveTo(26, -48); ctx.lineTo(-26, 0); ctx.stroke();
+        ctx.fillStyle = '#ffd23f';
+        ctx.font = '900 26px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.strokeText('$', 0, -24); ctx.fillText('$', 0, -24);
+      } else if (e.kind === 'barrel') {
+        ctx.translate(0, -34);
+        ctx.rotate(e.rot);
+        ctx.fillStyle = '#a16207';
+        ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#57340b';
+        ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-34, 0); ctx.lineTo(34, 0); ctx.moveTo(0, -34); ctx.lineTo(0, 34); ctx.stroke();
+      } else {
+        ctx.rotate(e.h < 0 ? e.rot + e.t * 8 : 0.2);
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(-16, -2); ctx.quadraticCurveTo(-8, -18, 0, -6); ctx.quadraticCurveTo(8, -18, 16, -2);
+        ctx.quadraticCurveTo(0, 4, -16, -2); ctx.closePath(); ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
+      }
+      ctx.restore();
     });
   }
 
@@ -1972,12 +2164,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       if (Math.abs(u.x - S.cam - VW / 2) < VW / 2) shake(1.6);
       sfx('thud');
     }
-    // feet scuff the bodies they walk over
-    for (var c = 0; c < S.units.length; c++) {
-      var b = S.units[c];
-      if (!b.dead || !b.rag || Math.abs(b.rag.hipX() - u.x) > 60 || Math.abs(b.rag.groundY - 6 - u.y) > 30) continue;
-      b.rag.nudge(u.x + dir * 12, b.rag.groundY - 6, 22 * u.scale, dir * 140, -90);
-    }
+    if (slipCheck(u, dir)) return true;
     if (!isSwing(u.clip) && u.clip !== 'hit') setClip(u, 'walk');
     return true;
   }
@@ -2232,7 +2419,19 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
         if (!u.body) u.body = makeRag(u);
         var swing = isSwing(u.clip) && u.clip !== 'shoot';
         u.body.groundY = u.y + 6;
-        u.body.drive(Ragdoll.posePoints(u.x, u.y, u.scale, u.facing, poseOf(u)), u.facing, swing);
+        var wp = poseOf(u);
+        // nobody fully owns their body: a slow drunken lean plus little random lurches
+        if (u.wobS == null) { u.wobS = Math.random() * 9; u.wobT = rnd(0.2, 1); }
+        var wt = S.t * 1.6 + u.wobS;
+        wp.lean = (wp.lean || 0) + Math.sin(wt) * 0.09 + Math.sin(wt * 2.3) * 0.04;
+        wp.sway = (wp.sway || 0) + Math.sin(wt * 0.7) * 3;
+        u.wobT -= dt;
+        if (u.wobT <= 0 && !swing) {
+          var big = u.moved ? 1.6 : 1;
+          u.body.jolt(rnd(-170, 170) * big, rnd(-70, 10) * big);
+          u.wobT = rnd(0.3, 1.1);
+        }
+        u.body.drive(Ragdoll.posePoints(u.x, u.y, u.scale, u.facing, wp), u.facing, swing);
         u.body.update(dt);
         continue;
       }
@@ -2520,6 +2719,8 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     var was = S.stance;
     S.stance = key;
     if (was === 'retreat' && key !== 'retreat') leaveStatue();
+    if (key === 'attack' && was !== 'attack') shout('player', ['CHAAARGE!', 'For glory!', 'Here we go!', 'Yeehaw!']);
+    if (key === 'retreat' && was !== 'retreat') shout('player', TAUNT_RUN);
     var st = STANCES.filter(function (s) { return s.key === key; })[0];
     showHint(st.name + ' — ' + st.tip.replace(/\s*\(.*\)$/, ''));
   }
@@ -2569,7 +2770,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       var waited = S.t - (S.eSince || 0) > (S.diff === 'hard' ? 45 : 70);
       var go = S.diff === 'easy' ? fighters >= S.eWave
         : fighters >= 3 && (ratio >= D.brave || (waited && ratio >= 0.9) || fighters >= capN);
-      if (go) { S.eStance = 'attack'; S.eSince = S.t; showHint('The enemy army is marching!'); }
+      if (go) { S.eStance = 'attack'; S.eSince = S.t; showHint('The enemy army is marching!'); shout('enemy', TAUNT_GO); }
     } else {
       var back = S.diff === 'easy' ? fighters <= Math.max(1, Math.floor(S.eWave / 4))
         : ratio < D.scared || fighters < 2;
@@ -2577,7 +2778,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
         S.eStance = 'defend';
         S.eSince = S.t;
         S.eWave = Math.min(14, S.eWave + 1);
-        if (fighters) showHint('The enemy pulls back to regroup');
+        if (fighters) { showHint('The enemy pulls back to regroup'); shout('enemy', TAUNT_RUN); }
       }
     }
 
@@ -2664,7 +2865,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       var f = S.fx[i];
       f.t += dt;
       if (f.kind === 'text') { f.y += f.vy * dt; f.vy *= 0.96; }
-      else if (f.kind === 'comic' || f.kind === 'stuck') { /* stays put */ }
+      else if (f.kind === 'comic' || f.kind === 'stuck' || f.kind === 'bubble') { /* stays put */ }
       else if (f.kind === 'prop') {
         if (!f.rest) {
           f.vy += 1400 * dt;
@@ -3212,6 +3413,29 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
         ctx.rotate(f.rot);
         ctx.scale(f.scale, f.scale);
         drawProp(f.weapon);
+      } else if (f.kind === 'bubble') {
+        // speech bubble riding on the dummy's head
+        var bu = f.u, hb = bu.rag || bu.body;
+        var bx = (hb ? hb.p[2].x : bu.x) - S.cam, by = (hb ? hb.p[2].y : bu.y - 120) - 44 * bu.scale - 18;
+        var kb = f.t / f.life, pop = kb < 0.1 ? 0.5 + kb * 5 : 1;
+        ctx.globalAlpha = kb > 0.8 ? (1 - kb) / 0.2 : 1;
+        ctx.translate(bx, by);
+        ctx.scale(pop, pop);
+        ctx.font = '700 22px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        var bw = ctx.measureText(f.text).width + 24;
+        ctx.fillStyle = '#fff';
+        ctx.strokeStyle = '#2a1608';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(-bw / 2, -20, bw, 36, 14); else ctx.rect(-bw / 2, -20, bw, 36);
+        ctx.moveTo(-6, 16); ctx.lineTo(0, 28); ctx.lineTo(6, 16);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(-5, 13, 10, 5);
+        ctx.fillStyle = bu.side === 'enemy' ? '#b91c1c' : '#1d4ed8';
+        ctx.fillText(f.text, 0, -2);
       } else if (f.kind === 'star') {
         ctx.translate(f.x - S.cam, f.y);
         ctx.rotate(f.t * 9);
@@ -3269,6 +3493,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       else { drawMine(PLAYER_X + m.off, false); drawMine(ENEMY_X - m.off, true); }
     });
     if (S.state === 'play') drawRally();
+    if (S.events) drawEvents();
 
     if (S.pStatue && S.eStatue) {
       // back rows walk behind the statues, front rows in front of them
@@ -3516,6 +3741,8 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
     S.tower = [];
     S.rallyX = LINE_DEFEND;
     S.hitStop = 0;
+    S.events = [];
+    S.evT = rnd(18, 26);
     qsign = '';
     S.pStatue = { x: PLAYER_X, hp: lv.statue, max: lv.statue };
     S.eStatue = { x: ENEMY_X, hp: lv.statue, max: lv.statue };
@@ -3760,6 +3987,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
       enterStatue();
       updateTower(dt);
       updateShots(dt);
+      updateEvents(dt);
     } else if (S.endT > 0) {
       S.endT -= dt;
       if (S.endT <= 0) showOver();
@@ -3857,7 +4085,7 @@ h2{margin:.1em 0;font-size:2.6em;color:#2F6BFF}
   show();
   // the credit must stay on screen
   var c = document.getElementById('credit');
-  if (!c || c.textContent.indexOf('DoonDookStudio') < 0) document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed !important;bottom:4px !important;right:6px !important;z-index:99999 !important;color:#fff !important;font:12px sans-serif !important">Created by: DoonDookStudio v0.2.9</div>');
+  if (!c || c.textContent.indexOf('DoonDookStudio') < 0) document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed !important;bottom:4px !important;right:6px !important;z-index:99999 !important;color:#fff !important;font:12px sans-serif !important">Created by: DoonDookStudio v0.2.10</div>');
 })();
 </script>
 </body>

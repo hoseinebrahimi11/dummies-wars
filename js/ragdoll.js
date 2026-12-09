@@ -10,7 +10,7 @@
   var STEP = 1 / 120;
   var GRAVITY = 2300;          // world px/s^2: dummies are light and floaty, but not moon-light
   var AIR = 0.995;             // per-step velocity kept in the air
-  var FRICTION = 0.55;         // share of sliding speed kept per grounded step
+  var FRICTION = 0.35;         // share of sliding speed kept per grounded step
   var BOUNCE = 0.28;
 
   // Contact radius per point, in rig units.
@@ -21,7 +21,7 @@
   // The hip is stiff so the dummy stays where the game put it; head and hands are
   // loose, so they lag behind, flop and overshoot.
   // Tuned loose (Dummies Football style): stiff limbs swing floppily at the joints.
-  var DRIVE_K = [0.22, 0.045, 0.024, 0.022, 0.03, 0.16, 0.16];
+  var DRIVE_K = [0.2, 0.036, 0.019, 0.017, 0.025, 0.15, 0.15];
   var DRIVE_KEEP = [0.7, 0.9, 0.93, 0.93, 0.91, 0.72, 0.72];
   // How much of a jolt each point takes (the head wobbles most, feet stay planted).
   var JOLT = [0.3, 0.75, 1, 0.85, 0.85, 0.1, 0.1];
@@ -212,7 +212,8 @@
       var grounded = q.y >= g - q.r - 0.5;
       if (grounded) {
         vx *= FRICTION;
-        if (vy > 0) vy = -vy * BOUNCE;
+        if (Math.abs(vx) < 0.25) vx = 0;   // a body on the ground stops instead of creeping
+        if (vy > 0) vy = vy > 1.5 ? -vy * BOUNCE : 0;
       }
       q.ox = q.x; q.oy = q.y;
       if (pull) {
@@ -268,8 +269,8 @@
     }
     if (n && !this.pull) {
       // ~0.6 px/step summed over 7 points reads as "lying still"
-      if (moved / n < 0.6) this.still += dt; else this.still = 0;
-      if (this.still > 0.8) this.asleep = true;
+      if (moved / n < 1.2 && this.lowestY() >= this.groundY - 1) this.still += dt; else this.still = 0;
+      if (this.still > 0.5) this.asleep = true;
     }
   };
 

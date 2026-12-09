@@ -443,8 +443,9 @@
     u.hitDone = true;
     u.special = null;
     sfx('boing');
-    if (Math.random() < 0.4) sfx('squeak');
-    if (Math.abs(kick.vx) > 500) sfx('whoosh');
+    sfx(Math.random() < 0.5 ? 'yelp' : 'squeak');
+    if (Math.abs(kick.vx) > 500) { sfx('whoosh'); sfx('slide'); }
+    if (Math.random() < 0.18) say(u, pick(YELLS));
   }
 
   function hitUnit(t, raw, from, kick) {
@@ -486,7 +487,7 @@
       else t.kbv = (t.kbv || 0) + kick.vx * 0.35 / t.scale;
     }
     // every hit rocks the standing body: the head snaps back, the arms fly
-    if (!t.rag && t.body) t.body.jolt(kick ? kick.vx * 1.5 : 300 * dir, kick ? Math.min(0, kick.vy) * 0.4 : -80);
+    if (!t.rag && t.body) t.body.jolt(kick ? kick.vx * 2 : 420 * dir, kick ? Math.min(0, kick.vy) * 0.6 : -120);
     if (t.rag) {
       spark(t.rag.p[1].x, t.rag.p[1].y, from && from.side === 'player' ? '#ffe9b0' : '#ff9c8f');
       return;
@@ -510,6 +511,7 @@
     var dir = kick.vx >= 0 ? 1 : -1;
     t.dead = true;
     t.hp = 0;
+    if (t.side === 'player' && t.key !== 'miner' && Math.random() < 0.12) shout('enemy', TAUNT_WIN);
     t.state = 'dead';
     t.special = null;
     t.deathT = 0;
@@ -555,6 +557,155 @@
       var k = 1 - Math.abs(dx) / r * 0.6;
       var d = dx >= 0 ? 1 : -1;
       u.rag.push(d * power * k, -lift * k, d * 4 * k);
+    });
+  }
+
+  // ---- Silly stuff: trips, banana peels, sky crates, runaway barrels, taunts ----
+  var YELLS = ['AAAH!', 'Mommy!', 'Not again!', 'Ouch!', 'Wheee!', 'My hat!', 'Why me?!'];
+  var TAUNT_GO = ['CHAAARGE!', 'Get them!', 'For the snacks!', 'You are toast!', 'Nyah nyah!'];
+  var TAUNT_RUN = ['Run away!', 'Nope nope nope', 'Tactical retreat!', 'I left the oven on!'];
+  var TAUNT_WIN = ['Ha ha!', 'Too easy!', 'Bonk!', 'Next!'];
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+
+  // A speech bubble over a dummy's head (a few at a time, so it stays readable).
+  function say(u, text) {
+    if (!u || u.dead) return;
+    var n = 0;
+    S.fx.forEach(function (f) { if (f.kind === 'bubble') n++; });
+    if (n >= 3) return;
+    S.fx.push({ kind: 'bubble', u: u, x: u.x, y: u.y, text: text, life: 1.7, t: 0 });
+  }
+  function shout(side, list) {
+    var front = null;
+    S.units.forEach(function (u) {
+      if (u.dead || u.rag || u.side !== side || u.key === 'miner') return;
+      if (!front || (side === 'enemy' ? u.x < front.x : u.x > front.x)) front = u;
+    });
+    if (front) { say(front, pick(list)); sfx(side === 'enemy' ? 'taunt' : 'hey'); }
+  }
+
+  // Walking dummies sometimes trip over their own feet, or slip on a peel.
+  function slipCheck(u, dir) {
+    if (u.rag || u.key === 'giant') return false;
+    for (var i = 0; i < S.events.length; i++) {
+      var e = S.events[i];
+      if (e.kind !== 'banana' || e.gone || e.h < 0 || Math.abs(e.x - u.x) > 14 || Math.abs(e.y - u.y) > 18) continue;
+      e.gone = true;
+      knock(u, { vx: dir * rnd(240, 340), vy: -rnd(520, 640), spin: -dir * 7 });
+      sfx('slip');
+      say(u, pick(['Whoa!', 'Banana!', 'Wheee!']));
+      return true;
+    }
+    if (Math.random() < 0.0008) {
+      knock(u, { vx: dir * rnd(150, 240), vy: -rnd(140, 220), spin: dir * rnd(2.5, 4) });
+      sfx('trip');
+      if (Math.random() < 0.5) say(u, pick(['Oops!', 'Who put that there?', 'I meant to do that']));
+      return true;
+    }
+    return false;
+  }
+
+  function startEvent() {
+    var kind = pick(['crate', 'barrel', 'banana', 'crate', 'banana']), lane = pick(LANES);
+    var x = rnd(PLAYER_X + 450, ENEMY_X - 450);
+    if (kind === 'crate') {
+      S.events.push({ kind: 'crate', x: x, y: lane, h: -VH, life: 22, t: 0 });
+      showHint('A gift crate is falling from the sky! First dummy to grab it gets the gold');
+      sfx('whistle');
+    } else if (kind === 'barrel') {
+      var d = Math.random() < 0.5 ? 1 : -1;
+      S.events.push({ kind: 'barrel', x: d > 0 ? PLAYER_X + 60 : ENEMY_X - 60, y: lane, h: 0, dir: d, rot: 0, life: 12, t: 0 });
+      showHint('Look out! A runaway barrel!');
+      sfx('honk');
+    } else {
+      for (var i = 0; i < 4; i++) S.events.push({ kind: 'banana', x: rnd(PLAYER_X + 380, ENEMY_X - 380), y: pick(LANES), h: -VH * rnd(0.5, 1), rot: rnd(0, 6), life: 40, t: 0 });
+      showHint('Banana peels! Watch your step');
+      sfx('slide');
+    }
+  }
+
+  function updateEvents(dt) {
+    S.evT -= dt;
+    if (S.evT <= 0) { startEvent(); S.evT = rnd(22, 36); }
+    for (var i = S.events.length - 1; i >= 0; i--) {
+      var e = S.events[i];
+      e.t += dt;
+      if (e.h < 0) e.h = Math.min(0, e.h + (e.kind === 'crate' ? 190 : 900) * dt);
+      if (e.kind === 'crate' && e.h === 0 && !e.gone) {
+        for (var j = 0; j < S.units.length; j++) {
+          var u = S.units[j];
+          if (u.dead || u.rag || u.key === 'miner' || Math.abs(u.x - e.x) > 30 || Math.abs(u.y - e.y) > 40) continue;
+          var gold = 150 + S.level * 20;
+          if (u.side === 'player') S.gold += gold; else S.enemyGold += gold;
+          floatText(e.x, e.y - 70, '+' + gold, u.side === 'player' ? '#ffe066' : '#ff8a8a');
+          say(u, pick(['Mine!', 'Shiny!', 'Yoink!']));
+          sfx('coin'); sfx('honk');
+          puff(e.x, e.y, 10, '#c8a26a');
+          e.gone = true;
+          break;
+        }
+      } else if (e.kind === 'barrel' && !e.gone) {
+        e.x += e.dir * 560 * dt;
+        e.rot += e.dir * 560 * dt / 34;
+        if (Math.random() < dt * 8) puff(e.x - e.dir * 20, e.y, 1, '#d8d0be');
+        for (var k = 0; k < S.units.length; k++) {
+          var o = S.units[k];
+          if (o.dead || o.rag || o.key === 'miner' || Math.abs(o.x - e.x) > 36 || Math.abs(o.y - e.y) > 30) continue;
+          var gi = o.key === 'giant' ? 0.5 : 1;
+          knock(o, { vx: e.dir * rnd(500, 760) * gi, vy: -rnd(560, 820) * gi, spin: e.dir * rnd(5, 9) });
+          sfx('bonk');
+          shake(3);
+        }
+        if ((e.dir > 0 && e.x > ENEMY_X - 40) || (e.dir < 0 && e.x < PLAYER_X + 40)) { e.gone = true; puff(e.x, e.y - 30, 14, '#a16207'); sfx('boom'); shake(5); }
+      }
+      if (e.gone || e.t > e.life) S.events.splice(i, 1);
+    }
+  }
+
+  function drawEvents() {
+    S.events.forEach(function (e) {
+      var x = e.x - S.cam;
+      if (x < -120 || x > VW + 120) return;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, e.life - e.t));
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath(); ctx.ellipse(x, e.y + 6, e.kind === 'banana' ? 14 : 30, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.translate(x, e.y + e.h);
+      ctx.lineWidth = 4; ctx.strokeStyle = '#2a1608'; ctx.lineJoin = 'round';
+      if (e.kind === 'crate') {
+        if (e.h < 0) {
+          // parachute
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath(); ctx.arc(0, -120, 60, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fff';
+          ctx.beginPath(); ctx.moveTo(0, -120); ctx.arc(0, -120, 60, Math.PI * 1.33, Math.PI * 1.66); ctx.closePath(); ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(-58, -120); ctx.lineTo(-22, -46); ctx.moveTo(58, -120); ctx.lineTo(22, -46); ctx.stroke();
+          ctx.lineWidth = 4;
+        }
+        ctx.translate(0, e.h === 0 ? -Math.abs(Math.sin(e.t * 4)) * 4 : 0);
+        ctx.fillStyle = '#c8873e';
+        ctx.fillRect(-26, -48, 52, 48); ctx.strokeRect(-26, -48, 52, 48);
+        ctx.beginPath(); ctx.moveTo(-26, -48); ctx.lineTo(26, 0); ctx.moveTo(26, -48); ctx.lineTo(-26, 0); ctx.stroke();
+        ctx.fillStyle = '#ffd23f';
+        ctx.font = '900 26px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.strokeText('$', 0, -24); ctx.fillText('$', 0, -24);
+      } else if (e.kind === 'barrel') {
+        ctx.translate(0, -34);
+        ctx.rotate(e.rot);
+        ctx.fillStyle = '#a16207';
+        ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#57340b';
+        ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-34, 0); ctx.lineTo(34, 0); ctx.moveTo(0, -34); ctx.lineTo(0, 34); ctx.stroke();
+      } else {
+        ctx.rotate(e.h < 0 ? e.rot + e.t * 8 : 0.2);
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(-16, -2); ctx.quadraticCurveTo(-8, -18, 0, -6); ctx.quadraticCurveTo(8, -18, 16, -2);
+        ctx.quadraticCurveTo(0, 4, -16, -2); ctx.closePath(); ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
+      }
+      ctx.restore();
     });
   }
 
@@ -607,12 +758,7 @@
       if (Math.abs(u.x - S.cam - VW / 2) < VW / 2) shake(1.6);
       sfx('thud');
     }
-    // feet scuff the bodies they walk over
-    for (var c = 0; c < S.units.length; c++) {
-      var b = S.units[c];
-      if (!b.dead || !b.rag || Math.abs(b.rag.hipX() - u.x) > 60 || Math.abs(b.rag.groundY - 6 - u.y) > 30) continue;
-      b.rag.nudge(u.x + dir * 12, b.rag.groundY - 6, 22 * u.scale, dir * 140, -90);
-    }
+    if (slipCheck(u, dir)) return true;
     if (!isSwing(u.clip) && u.clip !== 'hit') setClip(u, 'walk');
     return true;
   }
@@ -867,7 +1013,19 @@
         if (!u.body) u.body = makeRag(u);
         var swing = isSwing(u.clip) && u.clip !== 'shoot';
         u.body.groundY = u.y + 6;
-        u.body.drive(Ragdoll.posePoints(u.x, u.y, u.scale, u.facing, poseOf(u)), u.facing, swing);
+        var wp = poseOf(u);
+        // nobody fully owns their body: a slow drunken lean plus little random lurches
+        if (u.wobS == null) { u.wobS = Math.random() * 9; u.wobT = rnd(0.2, 1); }
+        var wt = S.t * 1.6 + u.wobS;
+        wp.lean = (wp.lean || 0) + Math.sin(wt) * 0.09 + Math.sin(wt * 2.3) * 0.04;
+        wp.sway = (wp.sway || 0) + Math.sin(wt * 0.7) * 3;
+        u.wobT -= dt;
+        if (u.wobT <= 0 && !swing) {
+          var big = u.moved ? 1.6 : 1;
+          u.body.jolt(rnd(-170, 170) * big, rnd(-70, 10) * big);
+          u.wobT = rnd(0.3, 1.1);
+        }
+        u.body.drive(Ragdoll.posePoints(u.x, u.y, u.scale, u.facing, wp), u.facing, swing);
         u.body.update(dt);
         continue;
       }
@@ -1155,6 +1313,8 @@
     var was = S.stance;
     S.stance = key;
     if (was === 'retreat' && key !== 'retreat') leaveStatue();
+    if (key === 'attack' && was !== 'attack') shout('player', ['CHAAARGE!', 'For glory!', 'Here we go!', 'Yeehaw!']);
+    if (key === 'retreat' && was !== 'retreat') shout('player', TAUNT_RUN);
     var st = STANCES.filter(function (s) { return s.key === key; })[0];
     showHint(st.name + ' — ' + st.tip.replace(/\s*\(.*\)$/, ''));
   }
@@ -1204,7 +1364,7 @@
       var waited = S.t - (S.eSince || 0) > (S.diff === 'hard' ? 45 : 70);
       var go = S.diff === 'easy' ? fighters >= S.eWave
         : fighters >= 3 && (ratio >= D.brave || (waited && ratio >= 0.9) || fighters >= capN);
-      if (go) { S.eStance = 'attack'; S.eSince = S.t; showHint('The enemy army is marching!'); }
+      if (go) { S.eStance = 'attack'; S.eSince = S.t; showHint('The enemy army is marching!'); shout('enemy', TAUNT_GO); }
     } else {
       var back = S.diff === 'easy' ? fighters <= Math.max(1, Math.floor(S.eWave / 4))
         : ratio < D.scared || fighters < 2;
@@ -1212,7 +1372,7 @@
         S.eStance = 'defend';
         S.eSince = S.t;
         S.eWave = Math.min(14, S.eWave + 1);
-        if (fighters) showHint('The enemy pulls back to regroup');
+        if (fighters) { showHint('The enemy pulls back to regroup'); shout('enemy', TAUNT_RUN); }
       }
     }
 
@@ -1299,7 +1459,7 @@
       var f = S.fx[i];
       f.t += dt;
       if (f.kind === 'text') { f.y += f.vy * dt; f.vy *= 0.96; }
-      else if (f.kind === 'comic' || f.kind === 'stuck') { /* stays put */ }
+      else if (f.kind === 'comic' || f.kind === 'stuck' || f.kind === 'bubble') { /* stays put */ }
       else if (f.kind === 'prop') {
         if (!f.rest) {
           f.vy += 1400 * dt;
@@ -1847,6 +2007,29 @@
         ctx.rotate(f.rot);
         ctx.scale(f.scale, f.scale);
         drawProp(f.weapon);
+      } else if (f.kind === 'bubble') {
+        // speech bubble riding on the dummy's head
+        var bu = f.u, hb = bu.rag || bu.body;
+        var bx = (hb ? hb.p[2].x : bu.x) - S.cam, by = (hb ? hb.p[2].y : bu.y - 120) - 44 * bu.scale - 18;
+        var kb = f.t / f.life, pop = kb < 0.1 ? 0.5 + kb * 5 : 1;
+        ctx.globalAlpha = kb > 0.8 ? (1 - kb) / 0.2 : 1;
+        ctx.translate(bx, by);
+        ctx.scale(pop, pop);
+        ctx.font = '700 22px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        var bw = ctx.measureText(f.text).width + 24;
+        ctx.fillStyle = '#fff';
+        ctx.strokeStyle = '#2a1608';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(-bw / 2, -20, bw, 36, 14); else ctx.rect(-bw / 2, -20, bw, 36);
+        ctx.moveTo(-6, 16); ctx.lineTo(0, 28); ctx.lineTo(6, 16);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(-5, 13, 10, 5);
+        ctx.fillStyle = bu.side === 'enemy' ? '#b91c1c' : '#1d4ed8';
+        ctx.fillText(f.text, 0, -2);
       } else if (f.kind === 'star') {
         ctx.translate(f.x - S.cam, f.y);
         ctx.rotate(f.t * 9);
@@ -1904,6 +2087,7 @@
       else { drawMine(PLAYER_X + m.off, false); drawMine(ENEMY_X - m.off, true); }
     });
     if (S.state === 'play') drawRally();
+    if (S.events) drawEvents();
 
     if (S.pStatue && S.eStatue) {
       // back rows walk behind the statues, front rows in front of them
@@ -2151,6 +2335,8 @@
     S.tower = [];
     S.rallyX = LINE_DEFEND;
     S.hitStop = 0;
+    S.events = [];
+    S.evT = rnd(18, 26);
     qsign = '';
     S.pStatue = { x: PLAYER_X, hp: lv.statue, max: lv.statue };
     S.eStatue = { x: ENEMY_X, hp: lv.statue, max: lv.statue };
@@ -2395,6 +2581,7 @@
       enterStatue();
       updateTower(dt);
       updateShots(dt);
+      updateEvents(dt);
     } else if (S.endT > 0) {
       S.endT -= dt;
       if (S.endT <= 0) showOver();
