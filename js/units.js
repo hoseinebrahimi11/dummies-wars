@@ -18,7 +18,7 @@
     },
     archer: {
       name: 'Flinger', role: 'Archer', cost: 170, hp: 80, dmg: 16,
-      range: 250, speed: 58, atk: 2.2, scale: 0.86,
+      range: 420, speed: 58, atk: 2.2, scale: 0.86,
       weapon: 'bow', ranged: true, hotkey: '3', hairStyle: 1,
       tip: 'Shoots over the front line. Fragile up close.'
     },
@@ -29,13 +29,13 @@
       tip: 'Shield and spear. Soaks damage for the line.'
     },
     mage: {
-      name: 'Conjurer', role: 'Mage', cost: 400, hp: 140, dmg: 30,
-      range: 230, speed: 46, atk: 2.4, scale: 0.90,
+      name: 'Conjurer', role: 'Mage', cost: 300, gem: 1, hp: 140, dmg: 30,
+      range: 330, speed: 46, atk: 2.4, scale: 0.90,
       weapon: 'staff', ranged: true, aoe: 62, hotkey: '5', hairStyle: 1,
       tip: 'Hurls fire that splashes. Melts clumped armies.'
     },
     giant: {
-      name: 'Big Dummy', role: 'Giant', cost: 600, hp: 820, dmg: 60,
+      name: 'Big Dummy', role: 'Giant', cost: 450, gem: 2, hp: 820, dmg: 60,
       range: 58, speed: 38, atk: 3.0, scale: 1.35,
       weapon: 'club', aoe: 70, hotkey: '6',
       tip: 'Slow, enormous, flattens everything nearby.'

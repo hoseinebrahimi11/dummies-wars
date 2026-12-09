@@ -3,11 +3,14 @@
   'use strict';
 
   var VW = 1600, VH = 900, GROUND = 650;
-  var WORLD_W = 2600;
-  var MINE_X = 120, PLAYER_X = 300, ENEMY_X = 2330;
-  var E_MINE_X = WORLD_W - MINE_X;   // the enemy digs its own gold behind its statue
+  var WORLD_W = 3800;
+  var PLAYER_X = 300, ENEMY_X = WORLD_W - 270;
+  // Mines sit in front of each statue, as in Stick War: two gold piles and a
+  // diamond crystal further out (offsets from the statue, mirrored for the enemy).
+  var MINES = [{ off: 190, gem: false }, { off: 320, gem: false }, { off: 470, gem: true }];
+  var TOWER_X = PLAYER_X - 150, TOWER_H = 150, TOWER_REACH = 900;
   var POP_CAP = 20;
-  var SPEED = 2.2;           // units cross the field at a playable pace
+  var SPEED = 2.5;           // units cross the field at a playable pace
   var DEPOSIT = 18;          // gold per miner trip
   var TRAIN = { miner: 1.7, sword: 1.9, archer: 2.2, spear: 2.6, mage: 3.4, giant: 4.5 };
   var STRIDE = 104;          // world px covered by one full walk cycle at scale 1
@@ -24,8 +27,7 @@
   var STANCES = [
     { key: 'attack', name: 'ATTACK', icon: '⚔️', tip: 'March on the enemy statue (Z)' },
     { key: 'defend', name: 'DEFEND', icon: '🛡️', tip: 'Hold the middle and intercept (X)' },
-    { key: 'garrison', name: 'GARRISON', icon: '🏰', tip: 'Fall back behind your statue (C)' },
-    { key: 'retreat', name: 'RETREAT', icon: '↩️', tip: 'Run home and regroup (V)' },
+    { key: 'retreat', name: 'RETREAT', icon: '🏰', tip: 'Everyone hides in the statue; every 3 inside send an archer to the tower (C)' },
     { key: 'stop', name: 'STOP', icon: '✋', tip: 'Halt the army where it stands (B)' }
   ];
   var UPGRADES = [
@@ -34,9 +36,12 @@
     { key: 'armor', name: 'Dummy Armor', tip: '-8% damage taken', cost: [200, 350, 550] }
   ];
   // where a defensive stance parks the army
-  var LINE_DEFEND = PLAYER_X + 470;
-  var LINE_GARRISON = PLAYER_X - 44;
-  var LINE_E_DEFEND = ENEMY_X - 470;
+  var LINE_DEFEND = PLAYER_X + 700;   // default spot of the draggable rally flag
+  var LINE_E_DEFEND = ENEMY_X - 700;
+  var RANGED_BACK = 130;               // archers and mages stand this far behind the line
+  var CRIT = 0.15;
+  var COMIC = ['BONK!', 'POW!', 'WHAM!', 'BOING!', 'SMACK!', 'KAPOW!'];
+  var QUIPS = ['Ow!', 'Nooo!', 'Mama!', 'Ouch!', 'Why me?!', 'Bye!', 'Ack!'];
   // a dummy under direct control hits harder and swings faster, like Stick War
   var CTRL_DMG = 1.6, CTRL_ATK = 0.7, CTRL_SPEED = 1.25;
 
@@ -66,7 +71,8 @@
     spells: { volley: { cd: 0 }, freeze: { cd: 0 }, mend: { cd: 0 }, blast: { cd: 0 } },
     upg: { mine: 0, blades: 0, armor: 0 },
     auto: {},
-    ctrl: null, pad: {}, eStance: 'defend', eWave: 4
+    ctrl: null, pad: {}, eStance: 'defend', eWave: 4,
+    diamonds: 0, inside: [], tower: [], rallyX: 1000, hitStop: 0
   };
 
   var canvas, ctx, dpr = 1, view = { scale: 1, ox: 0, oy: 0 };
@@ -114,6 +120,11 @@
       flash: 0, dustT: 0, order: Math.random(),
       cmd: null, slow: 0, sel: false
     };
+    if (key === 'miner') {
+      // every third digger works the diamond crystal, the rest share the gold piles
+      var n = S.units.concat(S.inside).filter(function (o) { return o.side === side && o.key === 'miner' && !o.dead; }).length;
+      u.mine = n % 3 === 2 ? 2 : n % 3 === 0 ? 0 : 1;
+    }
     S.units.push(u);
     if (!silent) puff(x, GROUND, 8, side === 'player' ? '#cfe6ff' : '#ffd3cf');
     if (!silent && side === 'player') sfx('spawn');
@@ -152,12 +163,16 @@
     return true;
   }
 
+  function popCount() {
+    return S.units.filter(function (u) { return u.side === 'player' && !u.dead; }).length + S.queue.length + S.inside.length;
+  }
+
   function canQueue(key) {
     if (S.state !== 'play') return false;
-    var pop = S.units.filter(function (u) { return u.side === 'player' && !u.dead; }).length + S.queue.length;
+    var pop = popCount();
     if (pop >= POP_CAP) return false;
     if (key === 'miner') {
-      var miners = S.units.filter(function (u) { return u.side === 'player' && u.key === 'miner' && !u.dead; }).length;
+      var miners = S.units.concat(S.inside).filter(function (u) { return u.side === 'player' && u.key === 'miner' && !u.dead; }).length;
       if (miners + countQueued('miner') >= UNITS.miner.limit) return false;
     }
     return true;
@@ -168,12 +183,14 @@
     if (S.state !== 'play') return;
     if (!canQueue(key)) {
       if (!silent) {
-        var pop = S.units.filter(function (u) { return u.side === 'player' && !u.dead; }).length + S.queue.length;
+        var pop = popCount();
         showHint(pop >= POP_CAP ? 'Population full — ' + POP_CAP + ' dummies max' : 'Digger limit reached');
       }
       return;
     }
+    if ((def.gem || 0) > S.diamonds) { if (!silent) showHint(def.name + ' needs ' + def.gem + ' 💎 — dig the crystal!'); return; }
     if (!spend(def.cost)) { if (!silent) showHint('Not enough gold for ' + def.name); return; }
+    S.diamonds -= def.gem || 0;
     S.queue.push({ key: key, t: 0, dur: TRAIN[key] });
     qsign = '!';
     syncQueueStrip();
@@ -185,7 +202,7 @@
       var k = UNIT_ORDER[i];
       if (!S.auto[k]) continue;
       if (S.queue.length >= 3) return;
-      if (S.gold < UNITS[k].cost || !canQueue(k)) continue;
+      if (S.gold < UNITS[k].cost || (UNITS[k].gem || 0) > S.diamonds || !canQueue(k)) continue;
       queueUnit(k, true);
     }
   }
@@ -255,7 +272,14 @@
 
     var dmg = dmgOf(u);
     var dir = target.x >= u.x ? 1 : -1;
-    hitUnit(target, dmg, u, meleeKick(u, dir));
+    var kick = meleeKick(u, dir);
+    if (Math.random() < CRIT && !(target.guardT > 0 || target.blocking)) {
+      // a crit sends the poor dummy flying, cartoon style
+      dmg *= 1.5;
+      kick = { vx: kick.vx * 2.1, vy: -760 - Math.random() * 300, spin: dir * rnd(5, 10), down: 2 };
+      comicHit(target.x, GROUND - 110 * target.scale);
+    }
+    hitUnit(target, dmg, u, kick);
     if (def.aoe) {
       S.units.forEach(function (o) {
         if (o === target || o.dead || o.side === u.side) return;
@@ -269,15 +293,23 @@
 
   // How hard each melee weapon shoves. Giant clubs knock dummies off their feet.
   function meleeKick(u, dir) {
-    if (u.key === 'giant') return { vx: 640 * dir, vy: -620, spin: 6 * dir, down: 1 };
-    if (u.key === 'spear') return { vx: 320 * dir, vy: -260 };
-    return { vx: 240 * dir, vy: -240 };
+    if (u.key === 'giant') return { vx: 700 * dir, vy: -680, spin: 6 * dir, down: 1 };
+    if (u.key === 'spear') return Math.random() < 0.25 ? { vx: 460 * dir, vy: -420, spin: 3 * dir, down: 1 } : { vx: 400 * dir, vy: -300 };
+    return { vx: 320 * dir, vy: -300 };
   }
 
   // The rig pose a unit is showing right now (shared by drawing and ragdoll spawn).
   function poseOf(u) {
-    if (u.clip === 'walk') return clipPose('walk', (u.walkPhase % 1) * CLIPS.walk.dur);
-    return clipPose(u.clip, u.clipT);
+    var pose = u.clip === 'walk' ? clipPose('walk', (u.walkPhase % 1) * CLIPS.walk.dur) : clipPose(u.clip, u.clipT);
+    if (u.hopT > 0 && (u.clip === 'idle' || u.clip === 'walk')) {
+      // a cheeky victory hop with both arms up after a kill
+      var k = Math.sin((1 - u.hopT / 0.5) * Math.PI);
+      pose.bob = (pose.bob || 0) - k * 26;
+      pose.armL = -2.7 * k + (pose.armL || 0) * (1 - k);
+      pose.armR = -2.7 * k + (pose.armR || 0) * (1 - k);
+      pose.legL = 0.35 * k; pose.legR = -0.35 * k;
+    }
+    return pose;
   }
 
   // Every living dummy owns one body (u.body) for its whole life: an active ragdoll
@@ -301,12 +333,22 @@
     u.kbv = 0;
     u.hitDone = true;
     sfx('boing');
+    if (Math.random() < 0.4) sfx('squeak');
+    if (Math.abs(kick.vx) > 500) sfx('whoosh');
   }
 
   function hitUnit(t, raw, from, kick) {
     if (t.dead) return;
     var dir0 = from && from.x != null ? (from.x >= t.x ? 1 : -1) : 0;
-    if (t.blocking && dir0 === t.facing) {
+    var swing0 = t.clip === 'attack' || t.clip === 'attack2' || t.clip === 'shoot';
+    // AI swordsmen and shield dummies throw a guard up now and then
+    if (!t.blocking && t !== S.ctrl && !t.rag && !swing0 && dir0 === t.facing && t.stun <= 0 && from && from.def &&
+        (t.key === 'sword' || t.key === 'spear') && (t.clip === 'guard' || Math.random() < (t.key === 'spear' ? 0.4 : 0.22))) {
+      if (t.clip !== 'guard') setClip(t, 'guard');
+      t.guardT = 0.45;
+      floatText(t.x, GROUND - 130 * t.scale, 'BLOCK!', '#e0f2ff');
+    }
+    if ((t.blocking || t.guardT > 0) && dir0 === t.facing) {
       // shield up and facing the blow: most of it glances off, nobody falls over
       raw *= t.key === 'spear' ? 0.12 : 0.45;
       kick = kick ? { vx: kick.vx * 0.25, vy: 0 } : null;
@@ -325,6 +367,7 @@
     if (t.hp <= 0) {
       spark(t.x, GROUND - 70 * t.scale, from && from.side === 'player' ? '#ffe9b0' : '#ff9c8f');
       killUnit(t, kick || { vx: 220 * dir, vy: -260 });
+      if (from && from.def && !from.dead && !from.rag && Math.random() < 0.5) from.hopT = 0.5;
       return;
     }
     if (kick) {
@@ -367,6 +410,23 @@
     t.rag.bowl = 2;
     puff(t.x, GROUND, 10, '#d8d0be');
     sfx('thud');
+    if (Math.random() < 0.35) {
+      floatText(t.x, GROUND - 140 * t.scale, QUIPS[Math.floor(Math.random() * QUIPS.length)], '#ffffff');
+      sfx(Math.random() < 0.5 ? 'wah' : 'squeak');
+    }
+    if (Math.abs(kick.vx) > 500) sfx('whoosh');
+  }
+
+  // Comic-book crit: the word, a burst of stars, a tiny freeze and a big shake.
+  function comicHit(x, y) {
+    S.fx.push({ kind: 'comic', x: x, y: y, life: 0.75, t: 0, text: COMIC[Math.floor(Math.random() * COMIC.length)], rot: rnd(-0.3, 0.3) });
+    for (var i = 0; i < 8; i++) {
+      var a = Math.random() * Math.PI * 2, sp = rnd(160, 380);
+      S.fx.push({ kind: 'star', x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, life: rnd(0.45, 0.8), t: 0, r: rnd(6, 11), color: ['#FFD23F', '#ffffff', '#ff8fd1', '#7fe3ff'][i % 4] });
+    }
+    S.hitStop = Math.max(S.hitStop || 0, 0.07);
+    shake(7);
+    sfx('bonk');
   }
 
   // Shove every lying body near x (corpses and knocked-down dummies alike).
@@ -381,9 +441,9 @@
     });
   }
 
-  function launchShot(u, target) {
+  function launchShot(u, target, fromY) {
     var fromX = u.x + u.facing * 26;
-    var fromY = GROUND - 96 * u.scale;
+    fromY = fromY || GROUND - 96 * u.scale;
     var tx = target.x, ty = GROUND - 70 * (target.scale || 0.62);
     var kind = u.key === 'mage' ? 'fire' : 'arrow';
     var speed = kind === 'fire' ? 470 : 780;
@@ -401,17 +461,20 @@
     sfx('shoot');
   }
 
-  // Walk a dummy toward a ground position, stopping if a comrade blocks the way.
+  // Walk a dummy toward a ground position. Dummies move as a loose crowd: they
+  // only wait behind a comrade who is standing still right in front of them.
   function walkTo(u, tx, dt) {
     var dir = tx > u.x ? 1 : -1;
     var left = Math.abs(tx - u.x);
     if (left < 2) return false;
     for (var j = 0; j < S.units.length; j++) {
       var o = S.units[j];
-      if (o === u || o.dead || o.rag || o.side !== u.side) continue;
+      if (o === u || o.dead || o.rag || o.side !== u.side || o.key === 'miner') continue;
+      if (o.moved && o.facing === dir) continue;
       var gap = (o.x - u.x) * dir;
-      if (gap > 0 && gap < 58 && Math.abs(o.y - u.y) < 26) return false;
+      if (gap > 0 && gap < 16 * (u.scale + o.scale) && Math.abs(o.y - u.y) < 26) return false;
     }
+    u.moved = true;
     var mv = Math.min(spd(u) * dt, left);
     u.x += dir * mv;
     u.walkPhase += mv / (STRIDE * u.scale);
@@ -436,7 +499,10 @@
       u.atkCd = Math.max(0, u.atkCd - dt);
       u.stun = Math.max(0, u.stun - dt);
       u.slow = Math.max(0, u.slow - dt);
+      u.hopT = Math.max(0, (u.hopT || 0) - dt);
+      u.guardT = Math.max(0, (u.guardT || 0) - dt);
       u.clipT += dt;
+      u.moved = false;
 
       if (u.dead) {
         u.deathT += dt;
@@ -464,6 +530,12 @@
       }
 
       if (u === S.ctrl) { updateControlled(u, dt); continue; }
+      if (u.clip === 'guard') {
+        // an AI guard is a short flinch behind the shield, then back to work
+        if (u.guardT <= 0) setClip(u, 'idle');
+        else continue;
+      }
+      if (u.side === 'player' && S.stance === 'retreat') { goHome(u, dt); continue; }
       if (u.key === 'miner') { updateMiner(u, dt); continue; }
 
       var foe = nearestFoe(u);
@@ -494,18 +566,16 @@
       // The enemy plays by the same stances: it holds a line until its wave is ready.
       var stance = u.side === 'player' ? S.stance : S.eStance;
       var leash = stance === 'attack' ? 1e9
-        : stance === 'defend' ? 430
-          : stance === 'garrison' ? 250
-            : stance === 'stop' ? 70 : 90;
+        : stance === 'defend' ? (u.def.ranged ? 120 : 430)
+          : stance === 'stop' ? 70 : 90;
       var chasing = foe && Math.abs(foe.x - u.x) <= u.def.range + leash;
       var target = chasing ? foe : null;
 
       if (!target && stance !== 'attack') {
         // Hold the line: walk to the stance's post, then stand there.
-        var holdX = stance === 'defend' ? (u.side === 'player' ? LINE_DEFEND : LINE_E_DEFEND)
-          : stance === 'garrison' ? LINE_GARRISON
-            : stance === 'retreat' ? PLAYER_X + 24
-              : u.x;
+        var back = u.def.ranged ? RANGED_BACK : 0;
+        var holdX = stance === 'defend' ? (u.side === 'player' ? S.rallyX - back : LINE_E_DEFEND + back)
+          : u.x;
         if (Math.abs(u.x - holdX) > 12) walkTo(u, holdX, dt);
         else if (u.clip === 'walk') setClip(u, 'idle');
         continue;
@@ -543,18 +613,19 @@
     // ground. The one that is busy fighting keeps its footing, the other gives way.
     for (i = 0; i < S.units.length; i++) {
       u = S.units[i];
-      if (u.dead || u.rag) continue;
+      if (u.dead || u.rag || u.key === 'miner') continue;
       for (var k = i + 1; k < S.units.length; k++) {
         var v = S.units[k];
-        if (v.dead || v.rag || v.side !== u.side) continue;
-        var gapNeeded = 42 * (u.def.scale + v.def.scale) * 0.5 + 12;
+        if (v.dead || v.rag || v.side !== u.side || v.key === 'miner') continue;
+        // a loose crowd: dummies may stand shoulder to shoulder, never inside each other
+        var gapNeeded = 24 * (u.def.scale + v.def.scale) * 0.5 + 4;
         var dx = v.x - u.x;
         if (Math.abs(dx) >= gapNeeded || Math.abs(v.y - u.y) > 24) continue;
         var overlap = gapNeeded - Math.abs(dx);
         var sgn = (dx || (v.order - u.order) || 1) > 0 ? 1 : -1;
         var uBusy = u.clip === 'attack' || u.clip === 'attack2' || u.clip === 'shoot' || u.clip === 'hit';
         var vBusy = v.clip === 'attack' || v.clip === 'attack2' || v.clip === 'shoot' || v.clip === 'hit';
-        var maxshove = 4;
+        var maxshove = 3;
         if (uBusy && !vBusy) v.x += Math.min(overlap, maxshove) * sgn;
         else if (vBusy && !uBusy) u.x -= Math.min(overlap, maxshove) * sgn;
         else {
@@ -624,26 +695,16 @@
     }
   }
 
-  // Diggers shuttle between their side's mine and statue. On garrison or retreat
-  // the player's diggers hide behind the statue, as in Stick War.
+  // Diggers shuttle between a mine in front of their statue and the statue.
+  // Diamond diggers bring gems for the big units; the enemy sells its gems for gold.
   function updateMiner(u, dt) {
     var enemy = u.side === 'enemy';
-    var dir = enemy ? -1 : 1;                 // mine -> statue
-    var mineX = enemy ? E_MINE_X - 46 : MINE_X + 46;
-    var homeX = enemy ? ENEMY_X - 42 : PLAYER_X + 42;
+    var dir = enemy ? -1 : 1;                 // statue -> mines
+    var m = MINES[u.mine || 0];
+    var base = enemy ? ENEMY_X : PLAYER_X;
+    var mineX = base + dir * (m.off - 52);
+    var homeX = base + dir * 42;
     var step;
-    if (!enemy && (S.stance === 'garrison' || S.stance === 'retreat')) {
-      var hideX = LINE_GARRISON - 40;
-      if (Math.abs(u.x - hideX) > 6) {
-        u.facing = hideX > u.x ? 1 : -1;
-        step = Math.min(spd(u) * 1.3 * dt, Math.abs(hideX - u.x));
-        u.x += u.facing * step;
-        u.walkPhase += step / (STRIDE * u.scale);
-        setClip(u, 'walk');
-      } else if (u.clip === 'walk' || u.clip === 'mine') setClip(u, 'idle');
-      if (u.state === 'mining') u.state = 'toMine';
-      return;
-    }
     if (u.state === 'toMine') {
       if (Math.abs(u.x - mineX) < 6) {
         u.state = 'mining';
@@ -659,30 +720,38 @@
     } else if (u.state === 'mining') {
       u.mineT += dt;
       u.facing = dir;
+      var dur = CLIPS.mine.dur * (m.gem ? 1.4 : 1);
       if (u.clip !== 'mine' && u.clip !== 'hit') setClip(u, 'mine');
-      if (u.clip === 'mine' && u.clipT > CLIPS.mine.dur * 0.55 && u.mineT < CLIPS.mine.dur) {
-        spark(u.x + dir * 30, GROUND - 12, '#ffd23f');
+      if (u.clip === 'mine' && u.clipT >= CLIPS.mine.dur) setClip(u, 'mine');
+      if (u.clip === 'mine' && u.clipT > CLIPS.mine.dur * 0.55 && u.clipT < CLIPS.mine.dur * 0.62) {
+        spark(u.x + dir * 30, GROUND - 12, m.gem ? '#8ff3ff' : '#ffd23f');
       }
-      if (u.mineT >= CLIPS.mine.dur) {
-        u.carry = enemy ? Math.round(DEPOSIT * S.mult) : DEPOSIT + 4 * S.upg.mine;
+      if (u.mineT >= dur) {
+        u.gem = m.gem && !enemy;
+        u.carry = m.gem ? (enemy ? Math.round(DEPOSIT * 1.5 * S.mult) : 1) : enemy ? Math.round(DEPOSIT * S.mult) : DEPOSIT + 4 * S.upg.mine;
         u.state = 'toBase';
         setClip(u, 'walk');
       }
     } else if (u.state === 'toBase') {
-      if ((u.x - homeX) * dir >= 0) {
+      if ((u.x - homeX) * dir <= 0) {
         if (enemy) S.enemyGold += u.carry;
-        else {
+        else if (u.gem) {
+          S.diamonds += u.carry;
+          floatText(u.x, GROUND - 120, '+' + u.carry + ' 💎', '#8ff3ff');
+          sfx('pop');
+        } else {
           S.gold += u.carry;
           floatText(u.x, GROUND - 120, '+' + u.carry, '#FFD23F');
           sfx('coin');
         }
         u.carry = 0;
+        u.gem = false;
         u.state = 'toMine';
         setClip(u, 'idle');
       } else {
-        u.facing = dir;
+        u.facing = -dir;
         step = spd(u) * dt;
-        u.x += dir * step;
+        u.x -= dir * step;
         u.walkPhase += step / (STRIDE * u.scale);
         setClip(u, 'walk');
       }
@@ -691,6 +760,97 @@
     }
     if (u.stun > 0 && u.clip === 'hit' && u.clipT > CLIPS.hit.dur) setClip(u, 'idle');
   }
+
+  // Retreat: run for the statue and step inside it. They wait there, healing,
+  // until the stance changes; every three inside man one archer on the tower.
+  function goHome(u, dt) {
+    u.cmd = null;
+    if (Math.abs(u.x - PLAYER_X) < 26) { u.goIn = true; return; }
+    var dir = PLAYER_X > u.x ? 1 : -1;
+    var step = Math.min(spd(u) * 1.2 * dt, Math.abs(PLAYER_X - u.x));
+    u.x += dir * step;
+    u.facing = dir;
+    u.walkPhase += step / (STRIDE * u.scale);
+    if (u.clip !== 'hit') setClip(u, 'walk');
+  }
+
+  function enterStatue() {
+    var went = false;
+    S.units = S.units.filter(function (u) {
+      if (!u.goIn) return true;
+      u.goIn = false;
+      if (u.dead || u.rag || S.stance !== 'retreat') return true;
+      u.body = null;
+      u.sel = false;
+      u.cmd = null;
+      u.carry = 0;
+      u.kbv = 0;
+      if (S.ctrl === u) releaseControl(true);
+      S.inside.push(u);
+      went = true;
+      return false;
+    });
+    if (went) {
+      S.sel = S.sel.filter(function (u) { return S.inside.indexOf(u) < 0; });
+      puff(PLAYER_X, GROUND, 4, '#cfe6ff');
+      sfx('pop');
+    }
+  }
+
+  function leaveStatue() {
+    if (!S.inside.length) return;
+    S.inside.forEach(function (u) {
+      u.x = freeSpawnX('player', PLAYER_X + 56, 1);
+      u.state = u.key === 'miner' ? 'toMine' : 'march';
+      u.facing = 1;
+      u.stun = 0;
+      u.atkCd = rnd(0.1, 0.5);
+      setClip(u, 'walk');
+      S.units.push(u);
+    });
+    S.inside = [];
+    puff(PLAYER_X + 40, GROUND, 12, '#cfe6ff');
+    sfx('pop');
+  }
+
+  // Tower archers: one per three dummies hiding in the statue (max 6).
+  function towerCount() { return Math.min(6, Math.floor(S.inside.length / 3)); }
+
+  function updateTower(dt) {
+    S.inside.forEach(function (u) { u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.04 * dt); });
+    var n = towerCount();
+    while (S.tower.length < n) {
+      S.tower.push({ cd: rnd(0.3, 0.9), clipT: 9, target: null });
+      puff(TOWER_X, GROUND - TOWER_H, 6, '#cfe6ff');
+      sfx('pop');
+    }
+    if (S.tower.length > n) S.tower.length = n;
+    S.tower.forEach(function (a, i) {
+      a.cd -= dt;
+      a.clipT += dt;
+      if (a.clipT >= CLIPS.shoot.dur * CLIPS.shoot.hitAt && a.target && !a.fired) {
+        a.fired = true;
+        if (!a.target.dead) {
+          var ax = towerSlot(i);
+          launchShot({ x: ax, facing: 1, scale: 0.86, key: 'archer', side: 'player', def: UNITS.archer, dmg: UNITS.archer.dmg }, a.target, GROUND - TOWER_H - 80);
+        }
+      }
+      if (a.cd > 0) return;
+      var best = null, bd = TOWER_REACH;
+      S.units.forEach(function (o) {
+        if (o.dead || o.side !== 'enemy') return;
+        var d = o.x - PLAYER_X;
+        if (d >= -60 && d < bd) { bd = d; best = o; }
+      });
+      if (!best) return;
+      a.target = best;
+      a.clipT = 0;
+      a.fired = false;
+      a.cd = UNITS.archer.atk * 0.9;
+    });
+  }
+
+  function towerSlot(i) { return TOWER_X - 62 + i * 25; }
 
   /* -------------------------------------------------------- direct control */
   // Take the reins of one dummy: it leaves the army AI and follows the keys or
@@ -955,9 +1115,11 @@
   /* --------------------------------------------------------------- stances */
   function setStance(key) {
     if (S.state !== 'play') return;
+    var was = S.stance;
     S.stance = key;
     // A direct order would override the new stance, so clear them.
-    S.sel.forEach(function (u) { u.cmd = null; });
+    S.units.forEach(function (u) { if (u.side === 'player') u.cmd = null; });
+    if (was === 'retreat' && key !== 'retreat') leaveStatue();
     var st = STANCES.filter(function (s) { return s.key === key; })[0];
     showHint(st.name + ' — ' + st.tip.replace(/\s*\(.*\)$/, ''));
   }
@@ -1051,7 +1213,8 @@
         continue;
       }
       if (f.kind === 'text') { f.y += f.vy * dt; f.vy *= 0.96; }
-      else if (f.kind !== 'boom') { f.x += (f.vx || 0) * dt; f.y += (f.vy || 0) * dt; f.vy = (f.vy || 0) + (f.kind === 'spark' ? 700 : 60) * dt; }
+      else if (f.kind === 'comic') { /* stays put */ }
+      else if (f.kind !== 'boom') { f.x += (f.vx || 0) * dt; f.y += (f.vy || 0) * dt; f.vy = (f.vy || 0) + (f.kind === 'spark' || f.kind === 'star' ? 700 : 60) * dt; }
       if (f.t >= f.life) S.fx.splice(i, 1);
     }
   }
@@ -1192,6 +1355,93 @@
     ctx.restore();
   }
 
+  // A blue-violet crystal cluster: the diamond mine.
+  function drawCrystal(wx, flip) {
+    var x = wx - S.cam;
+    if (x < -120 || x > VW + 120) return;
+    ctx.save();
+    ctx.translate(x, GROUND);
+    if (flip) ctx.scale(-1, 1);
+    ctx.fillStyle = '#5b6372';
+    ctx.beginPath();
+    ctx.moveTo(-64, 0); ctx.lineTo(-44, -30); ctx.lineTo(-6, -40); ctx.lineTo(40, -28); ctx.lineTo(62, 0);
+    ctx.closePath(); ctx.fill();
+    var glow = 0.5 + 0.5 * Math.sin(S.t * 3 + wx);
+    ctx.shadowColor = 'rgba(140,240,255,' + (0.5 + glow * 0.4) + ')';
+    ctx.shadowBlur = 14;
+    [[-30, -28, 16, 58, -0.25], [0, -34, 22, 86, 0.02], [28, -26, 15, 54, 0.3], [-10, -24, 10, 36, -0.5]].forEach(function (c, i) {
+      ctx.save();
+      ctx.translate(c[0], c[1]);
+      ctx.rotate(c[4]);
+      var g = ctx.createLinearGradient(-c[2], 0, c[2], 0);
+      g.addColorStop(0, i % 2 ? '#b48cff' : '#8ff3ff');
+      g.addColorStop(1, i % 2 ? '#6a3df0' : '#2aa8e0');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, -c[3]); ctx.lineTo(c[2] * 0.5, -c[3] * 0.8); ctx.lineTo(c[2] * 0.5, 0); ctx.lineTo(-c[2] * 0.5, 0); ctx.lineTo(-c[2] * 0.5, -c[3] * 0.8);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.fillRect(-c[2] * 0.3, -c[3] * 0.75, c[2] * 0.18, c[3] * 0.6);
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
+  // Wooden tower beside the statue; its archers are the dummies hiding inside.
+  function drawTower() {
+    if (!S.tower || !S.tower.length || !S.pStatue || S.pStatue.rag) return;
+    var x = TOWER_X - S.cam, top = GROUND - TOWER_H;
+    ctx.save();
+    ctx.fillStyle = '#7a4a22';
+    ctx.strokeStyle = '#4a2c12';
+    ctx.lineWidth = 3;
+    [-70, -30, 30, 76].forEach(function (lx) { ctx.fillRect(x + lx - 5, top, 10, TOWER_H); });
+    ctx.beginPath();
+    ctx.moveTo(x - 70, top + 20); ctx.lineTo(x + 76, GROUND - 10);
+    ctx.moveTo(x + 76, top + 20); ctx.lineTo(x - 70, GROUND - 10);
+    ctx.stroke();
+    ctx.fillStyle = '#a0662f';
+    ctx.fillRect(x - 86, top - 8, 180, 16);
+    ctx.strokeRect(x - 86, top - 8, 180, 16);
+    ctx.restore();
+    S.tower.forEach(function (a, i) {
+      var shoot = a.clipT < CLIPS.shoot.dur;
+      drawDummy(ctx, {
+        x: towerSlot(i) - S.cam, y: top - 8 - (RIG.legLen + RIG.legPivotY) * 0.86, scale: 0.86, facing: 1,
+        team: S.player.body, teamDark: S.player.dark, skin: S.player.skin, hair: S.player.hair, hairStyle: 1,
+        weapon: 'bow', metal: S.player.metal, wood: '#8b5a2b'
+      }, shoot ? clipPose('shoot', a.clipT) : clipPose('idle', S.t + i));
+    });
+  }
+
+  // The defend line: a flag the player can drag to move where the army holds.
+  function drawRally() {
+    var x = S.rallyX - S.cam;
+    if (x < -40 || x > VW + 40) return;
+    var on = S.stance === 'defend';
+    ctx.save();
+    ctx.globalAlpha = on ? 0.9 : 0.35;
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+    ctx.setLineDash([10, 10]);
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x, GROUND - 4); ctx.lineTo(x, GROUND - 230); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#5a3a1c';
+    ctx.fillRect(x - 2.5, GROUND - 150, 5, 150);
+    var wv = Math.sin(S.t * 6) * 5;
+    ctx.fillStyle = S.player.body;
+    ctx.beginPath();
+    ctx.moveTo(x + 2, GROUND - 150);
+    ctx.quadraticCurveTo(x + 26, GROUND - 156 + wv, x + 50, GROUND - 146);
+    ctx.quadraticCurveTo(x + 26, GROUND - 128 - wv, x + 2, GROUND - 118);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = '700 15px Fredoka, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('⇔', x, GROUND - 160);
+    ctx.restore();
+  }
+
   function statuePose(side) { return { lean: side === 'player' ? 0.04 : -0.04, armR: 0.26, armL: -0.22, head: 0 }; }
 
   function drawStatue(statue, side, headImg) {
@@ -1293,7 +1543,25 @@
       metal: team.metal, wood: '#8b5a2b',
       alpha: fade
     };
-    if (rag) { drawRagdoll(ctx, rag, cfg, S.cam); return; }
+    if (rag) {
+      drawRagdoll(ctx, rag, cfg, S.cam);
+      if (!u.dead) {
+        var hx = rag.p[2].x - S.cam, hy = rag.p[2].y - 26 * u.scale;
+        ctx.save();
+        for (var di = 0; di < 3; di++) {
+          var da = S.t * 5 + di * Math.PI * 2 / 3;
+          ctx.save();
+          ctx.translate(hx + Math.cos(da) * 20 * u.scale, hy + Math.sin(da) * 6 * u.scale);
+          ctx.rotate(da);
+          starPath(6);
+          ctx.fillStyle = '#ffe14d';
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+      return;
+    }
     if (u.body) drawRagdoll(ctx, u.body, cfg, S.cam, pose);
     else drawDummy(ctx, cfg, pose);
 
@@ -1377,6 +1645,15 @@
     });
   }
 
+  function starPath(r) {
+    ctx.beginPath();
+    for (var i = 0; i < 10; i++) {
+      var rr = i % 2 ? r * 0.45 : r, a = -Math.PI / 2 + i * Math.PI / 5;
+      ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    ctx.closePath();
+  }
+
   function drawFx() {
     S.fx.forEach(function (f) {
       var a = 1 - f.t / f.life;
@@ -1387,6 +1664,28 @@
         ctx.font = '700 26px Fredoka, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(f.text, f.x - S.cam, f.y);
+      } else if (f.kind === 'comic') {
+        var kc = f.t / f.life;
+        var sc = kc < 0.15 ? 0.4 + kc / 0.15 * 0.9 : 1.3 - Math.min(0.3, (kc - 0.15) * 1.2);
+        ctx.globalAlpha = kc > 0.7 ? 1 - (kc - 0.7) / 0.3 : 1;
+        ctx.translate(f.x - S.cam, f.y - kc * 20);
+        ctx.rotate(f.rot);
+        ctx.scale(sc, sc);
+        ctx.font = '900 44px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 9;
+        ctx.strokeStyle = '#2a1608';
+        ctx.strokeText(f.text, 0, 0);
+        ctx.fillStyle = '#ffd23f';
+        ctx.fillText(f.text, 0, 0);
+      } else if (f.kind === 'star') {
+        ctx.translate(f.x - S.cam, f.y);
+        ctx.rotate(f.t * 9);
+        starPath(f.r);
+        ctx.fillStyle = f.color;
+        ctx.fill();
       } else if (f.kind === 'frost') {
         var kf = f.t / f.life;
         ctx.strokeStyle = 'rgba(150,225,255,' + (1 - kf) + ')';
@@ -1445,12 +1744,16 @@
     drawSky(lv);
     drawParallax(lv);
     drawGround(lv);
-    drawMine(MINE_X + 46, false);
-    drawMine(E_MINE_X - 46, true);
+    MINES.forEach(function (m) {
+      if (m.gem) { drawCrystal(PLAYER_X + m.off, false); drawCrystal(ENEMY_X - m.off, true); }
+      else { drawMine(PLAYER_X + m.off, false); drawMine(ENEMY_X - m.off, true); }
+    });
+    if (S.state === 'play') drawRally();
 
     if (S.pStatue && S.eStatue) {
       drawStatue(S.pStatue, 'player');
       drawStatue(S.eStatue, 'enemy');
+      drawTower();
 
       var order = S.units.slice().sort(function (a, b) { return (a.y - b.y) || (a.order - b.order); });
       order.forEach(drawUnit);
@@ -1493,7 +1796,8 @@
   function syncHud() {
     if (!el.gold) return;
     el.gold.textContent = Math.floor(S.gold);
-    var pop = S.units.filter(function (u) { return u.side === 'player' && !u.dead; }).length + S.queue.length;
+    var pop = popCount();
+    if (el.gems) el.gems.textContent = S.diamonds;
     el.pops.textContent = pop + '/' + POP_CAP;
 
     if (!S.pStatue || !S.eStatue) return;
@@ -1521,7 +1825,7 @@
       UNIT_ORDER.forEach(function (k) {
         var btn = el.buttons[k];
         if (!btn) return;
-        btn.classList.toggle('no', S.gold < UNITS[k].cost);
+        btn.classList.toggle('no', S.gold < UNITS[k].cost || (UNITS[k].gem || 0) > S.diamonds);
         btn.classList.toggle('queue', S.queue.length && S.queue[0].key === k);
         var c = btn.querySelector('.badge');
         if (c) c.textContent = counts[k] || 0;
@@ -1577,6 +1881,7 @@
     if (!q) return;
     S.queue.splice(i, 1);
     S.gold += UNITS[q.key].cost;
+    S.diamonds += UNITS[q.key].gem || 0;
     qsign = '!';
     syncQueueStrip();
     showHint('Order cancelled — gold refunded');
@@ -1594,7 +1899,7 @@
       b.setAttribute('aria-label', 'Train ' + def.name + ' for ' + def.cost + ' gold');
       b.innerHTML = '<span class="key">' + def.hotkey + '</span>' +
         '<span class="nm">' + def.name + '</span>' +
-        '<span class="cost"><i class="coin"></i>' + def.cost + '</span>' +
+        '<span class="cost"><i class="coin"></i>' + def.cost + (def.gem ? ' +' + def.gem + '💎' : '') + '</span>' +
         '<span class="qfill"></span>' +
         '<span class="badge">0</span>' +
         '<span class="auto" style="display:none">AUTO</span>';
@@ -1813,6 +2118,11 @@
     S.mouseAtk = false;
     S.eStance = 'defend';
     S.eWave = 4 + Math.floor(S.level / 2);
+    S.diamonds = 0;
+    S.inside = [];
+    S.tower = [];
+    S.rallyX = LINE_DEFEND;
+    S.hitStop = 0;
     document.body.classList.remove('ctrl');
     qsign = '';
     S.pStatue = { x: PLAYER_X, hp: lv.statue, max: lv.statue };
@@ -1919,7 +2229,7 @@
       }
       if (PAN_KEYS[e.key] || CTRL_KEYS[e.key]) keys[e.key] = true;
       if (e.key === 'f' || e.key === 'F') toggleControl();
-      var stKey = { z: 'attack', x: 'defend', c: 'garrison', v: 'retreat', b: 'stop' }[e.key];
+      var stKey = { z: 'attack', x: 'defend', c: 'retreat', v: 'retreat', b: 'stop' }[e.key];
       if (stKey) setStance(stKey);
       if (e.key === 'q') armSpell('volley');
       if (e.key === 'w') armSpell('freeze');
@@ -1942,6 +2252,13 @@
       var p = screenToWorld(e.clientX, e.clientY);
       S.pointer = { x: p.x, y: p.y };
       if (S.state !== 'play') return;
+      if (!S.ctrl && !S.arming && e.button !== 2 && Math.abs(p.x - S.rallyX) < 40 && p.y > GROUND - 240 && p.y < GROUND + 20) {
+        ptr = { mode: 'rally', cx: e.clientX, cy: e.clientY, moved: false, wx: p.x };
+        if (S.stance !== 'defend') setStance('defend');
+        if (!S.rallyHelp) { S.rallyHelp = true; showHint('Drag the flag: your army holds the line there'); }
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
       // Touch has no right button: tap a dummy to (de)select it, drag to scroll,
       // tap the ground to send the selected dummies there.
       if (e.pointerType === 'touch') {
@@ -1995,7 +2312,9 @@
       S.pointer = { x: p.x, y: p.y };
       if (!ptr) return;
       if (Math.abs(e.clientX - ptr.cx) > 5 || Math.abs(e.clientY - ptr.cy) > 5) ptr.moved = true;
-      if (ptr.mode === 'sel' && S.marquee) {
+      if (ptr.mode === 'rally') {
+        S.rallyX = clamp(p.x, PLAYER_X + 200, WORLD_W * 0.6);
+      } else if (ptr.mode === 'sel' && S.marquee) {
         S.marquee.x1 = p.sx;
         S.marquee.y1 = p.sy;
       } else if (ptr.mode === 'pan') {
@@ -2010,7 +2329,7 @@
     canvas.addEventListener('pointerup', function () {
       S.mouseAtk = false;
       if (!ptr) return;
-      if (ptr.mode === 'atk') { ptr = null; return; }
+      if (ptr.mode === 'atk' || ptr.mode === 'rally') { ptr = null; return; }
       if (ptr.touch) {
         if (!ptr.moved) {
           if (ptr.unit) toggleSel(ptr.unit);
@@ -2097,6 +2416,7 @@
     var dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     last = now;
     // a slow frame is split into small steps so fast bodies do not tunnel
+    if (S.hitStop > 0) { S.hitStop -= dt; dt *= 0.15; }
     while (dt > 0) {
       var h = Math.min(dt, 1 / 30);
       tick(h);
@@ -2120,6 +2440,8 @@
       updateQueue(dt);
       updateAI(dt);
       updateUnits(dt);
+      enterStatue();
+      updateTower(dt);
       updateShots(dt);
       if (S.ctrl && S.ctrl.dead) { releaseControl(true); showHint('Your dummy fell! Press 🎮 to take another'); }
       if (S.sel.length) { S.sel = S.sel.filter(function (u) { return !u.dead; }); syncSel(); }
@@ -2160,6 +2482,7 @@
     el = {
       gold: document.getElementById('gold'),
       pops: document.getElementById('pops'),
+      gems: document.getElementById('gems'),
       pHp: document.getElementById('pHp'),
       eHp: document.getElementById('eHp'),
       pHpT: document.getElementById('pHpT'),

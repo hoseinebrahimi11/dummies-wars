@@ -89,6 +89,11 @@
     boom: function () { tone('sine', 110, 32, 0.5, 0.7); noise(220, 0.6, 0.45, 0.5); },
     shoot: function () { noise(2400, 3, 0.07, 0.15); },
     block: function () { tone('square', 1400, 900, 0.07, 0.12); noise(5200, 4, 0.05, 0.18); },
+    bonk: function () { tone('triangle', 800, 400, 0.08, 0.35); tone('sine', 300, 120, 0.2, 0.3); },
+    squeak: function () { tone('sine', 1200, 2200, 0.12, 0.15); tone('sine', 2200, 1400, 0.1, 0.12, 0.1); },
+    whoosh: function () { noise(1200, 0.7, 0.35, 0.25); },
+    wah: function () { tone('sawtooth', 300, 220, 0.25, 0.1); tone('sawtooth', 220, 150, 0.35, 0.1, 0.22); },
+    pop: function () { tone('sine', 600, 1400, 0.06, 0.2); },
     coin: function () { tone('square', 990, 990, 0.06, 0.08); tone('square', 1320, 1320, 0.12, 0.08, 0.06); },
     spawn: function () { tone('triangle', 330, 660, 0.12, 0.15); },
     spell: function () { tone('sawtooth', 300, 1200, 0.3, 0.12); noise(3000, 2, 0.3, 0.12); },
@@ -96,7 +101,7 @@
     lose: function () { [392, 330, 262, 196].forEach(function (f, i) { tone('triangle', f, f * 0.98, 0.3, 0.25, i * 0.18); }); }
   };
   // the minimum gap between two plays of one sound, so a big brawl is not a wall of noise
-  var GAP = { hit: 0.05, thud: 0.07, boing: 0.06, boom: 0.12, shoot: 0.08, block: 0.07, coin: 0.12, spawn: 0.1, spell: 0.1, win: 1, lose: 1 };
+  var GAP = { hit: 0.05, thud: 0.07, boing: 0.06, boom: 0.12, shoot: 0.08, block: 0.07, coin: 0.12, bonk: 0.1, squeak: 0.15, whoosh: 0.12, wah: 0.25, pop: 0.08, spawn: 0.1, spell: 0.1, win: 1, lose: 1 };
 
   global.SFX = {
     play: function (name) {
