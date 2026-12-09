@@ -142,7 +142,7 @@ body.ctrl #pad{display:flex}
     <p class="sub">Mine gold, build an army of floppy dummies, and <b>smash the enemy nation's dummy statue</b>.<br>Pick your enemy below.</p>
     <div class="nations" id="nations"></div>
     <button class="btn" id="play">INVADE!</button>
-    <p id="credit" style="display:block !important;visibility:visible !important;opacity:1 !important;margin:.8em 0 0 !important;font-size:.85em !important;color:#6b5636 !important">Created by: DoonDookStudio · <span id="ver">v0.2.7</span></p>
+    <p id="credit" style="display:block !important;visibility:visible !important;opacity:1 !important;margin:.8em 0 0 !important;font-size:.85em !important;color:#6b5636 !important">Created by: DoonDookStudio · <span id="ver">v0.2.8</span></p>
   </div></div>
 
   <div id="shop" class="ov" style="display:none"><div class="card">
@@ -513,57 +513,19 @@ body.ctrl #pad{display:flex}
     function along(from, to, k) {
       return { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
     }
-    // Boneless "noodle" limb: a soft tube from the joint to the hand or foot that
-    // sags when the limb is short of full length and trails behind fast motion.
-    // bendSide picks which way a slack limb folds (knees forward, elbows back).
-    function noodle(from, q, len, w, color, bendSide, foot) {
-      var dx = q.x - from.x, dy = q.y - from.y;
-      var d = Math.sqrt(dx * dx + dy * dy) || 1;
-      var nx = -dy / d, ny = dx / d;
-      var slack = Math.sqrt(Math.max(0, len * len - d * d)) * 0.55 * bendSide * f;
-      var lag = ((q.x - q.ox) * nx + (q.y - q.oy) * ny) * -5;
-      var off = Math.max(-len * 0.5, Math.min(len * 0.5, slack + lag));
-      var cx = from.x + dx * 0.5 + nx * off - camX, cy = from.y + dy * 0.5 + ny * off;
-      var x0 = from.x - camX, x1 = q.x - camX;
-      var lw = w * s * 0.9;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(x0, from.y + 3);
-      ctx.quadraticCurveTo(cx, cy + 3, x1, q.y + 3);
-      ctx.strokeStyle = 'rgba(16,20,32,0.22)';
-      ctx.lineWidth = lw;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(x0, from.y);
-      ctx.quadraticCurveTo(cx, cy, x1, q.y);
-      ctx.strokeStyle = color;
-      ctx.stroke();
-      if (foot) {
-        // shoe points along the end of the curve, toes forward
-        ctx.save();
-        ctx.translate(x1, q.y);
-        ctx.rotate(Math.atan2(q.y - cy, x1 - cx) - Math.PI / 2);
-        ctx.fillStyle = '#23262e';
-        ctx.beginPath();
-        ctx.ellipse(f * 3 * s, 2 * s, lw * 0.62, lw * 0.42, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      } else {
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.arc(x1, q.y, lw * 0.62, 0, Math.PI * 2);
-        ctx.fill();
-      }
+    function limb(img, from, to, w, h) {
+      ctx.save();
+      frame(from.x, from.y, Math.atan2(-(to.x - from.x), to.y - from.y));
+      drawLimb(ctx, img, 0, 0, w, h, 0);
+      ctx.restore();
     }
-    var ARM = RIG.armLen * 0.92 * s, LEG = RIG.legLen * s;
 
     var J = rag.joints();
     ctx.save();
     ctx.globalAlpha = cfg.alpha == null ? 1 : cfg.alpha;
 
-    noodle(J.legL, P[5], LEG, RIG.legW, teamDark, -1, true);
-    noodle(J.shL, P[3], ARM, RIG.armW, team, 1, false);
+    limb(baked('legl', teamDark), J.legL, P[5], RIG.legW, RIG.legLen);
+    limb(baked('arml', team), J.shL, P[3], RIG.armW, RIG.armLen);
     if (cfg.shield) {
       var sh = along(J.shL, P[3], 0.62);
       ctx.save();
@@ -583,7 +545,7 @@ body.ctrl #pad{display:flex}
     drawHead(ctx, cfg);
     ctx.restore();
 
-    noodle(J.legR, P[6], LEG, RIG.legW, teamDark, -1, true);
+    limb(baked('legr', teamDark), J.legR, P[6], RIG.legW, RIG.legLen);
     if (pose && pose.trail > 0.02 && (cfg.weapon === 'sword' || cfg.weapon === 'club' || cfg.weapon === 'pick')) {
       var armA = Math.atan2((P[4].x - J.shR.x) * f, P[4].y - J.shR.y);
       ctx.save();
@@ -608,7 +570,7 @@ body.ctrl #pad{display:flex}
       drawWeaponShape(ctx, cfg.weapon, cfg, pose || {}, pose ? -ga * f : 0);
       ctx.restore();
     }
-    noodle(J.shR, P[4], ARM, RIG.armW, team, 1, false);
+    limb(baked('armr', team), J.shR, P[4], RIG.armW, RIG.armLen);
     ctx.restore();
   }
 
@@ -627,7 +589,7 @@ body.ctrl #pad{display:flex}
    the statue collapse. Seven points carry the whole figure:
      0 hip, 1 neck, 2 head centre, 3 left hand, 4 right hand, 5 left foot, 6 right foot.
    Shoulders and leg pivots are not simulated; they ride the hip->neck torso frame,
-   and each hand/foot hangs within arm/leg length of its joint. drawRagdoll in
+   and each hand/foot is held at arm/leg length from its joint. drawRagdoll in
    rig.js puts the same paper-doll parts on these points. */
 (function (global) {
   'use strict';
@@ -645,7 +607,7 @@ body.ctrl #pad{display:flex}
   // sprung toward its animation pose. [spring per step, velocity kept per step].
   // The hip is stiff so the dummy stays where the game put it; head and hands are
   // loose, so they lag behind, flop and overshoot.
-  // Tuned rubbery (Human Fall Flat style): neck, head and hands overshoot and wobble.
+  // Tuned loose (Dummies Football style): stiff limbs swing floppily at the joints.
   var DRIVE_K = [0.22, 0.045, 0.024, 0.022, 0.03, 0.16, 0.16];
   var DRIVE_KEEP = [0.7, 0.9, 0.93, 0.93, 0.91, 0.72, 0.72];
   // How much of a jolt each point takes (the head wobbles most, feet stay planted).
@@ -797,16 +759,13 @@ body.ctrl #pad{display:flex}
     b.x -= dx * diff * wb; b.y -= dy * diff * wb;
   }
 
-  // Keep a hand or foot within len of a joint that is not itself simulated. Limbs
-  // are boneless: they may bunch up to minK of their length (drawn as a sagging
-  // noodle) but never stretch past it.
-  function tether(j, q, len, minK) {
+  // Keep a hand or foot at len from a joint that is not itself simulated: limbs
+  // are stiff sticks (Dummies Football style), only the joints flop.
+  function tether(j, q, len) {
     var dx = q.x - j.x, dy = q.y - j.y;
     var d = Math.sqrt(dx * dx + dy * dy) || 0.001;
-    var to = d > len ? len : d < len * minK ? len * minK : d;
-    if (to === d) return;
-    q.x = j.x + dx / d * to;
-    q.y = j.y + dy / d * to;
+    q.x = j.x + dx / d * len;
+    q.y = j.y + dy / d * len;
   }
 
   proto.solve = function () {
@@ -816,10 +775,10 @@ body.ctrl #pad{display:flex}
     // the soft hip-head link keeps the neck from folding flat
     stick(P[0], P[2], this.dTorso + this.dHead, 0.5, 0.25);
     var J = this.joints();
-    tether(J.shL, P[3], this.armLen, 0.5);
-    tether(J.shR, P[4], this.armLen, 0.5);
-    tether(J.legL, P[5], this.legLen, 0.72);
-    tether(J.legR, P[6], this.legLen, 0.72);
+    tether(J.shL, P[3], this.armLen);
+    tether(J.shR, P[4], this.armLen);
+    tether(J.legL, P[5], this.legLen);
+    tether(J.legR, P[6], this.legLen);
     var g = this.groundY, lo = this.minX, hi = this.maxX;
     for (var i = 0; i < 7; i++) {
       var q = P[i];
@@ -2809,16 +2768,24 @@ body.ctrl #pad{display:flex}
     // Its army also grows a little bigger each nation.
     if (fighters >= Math.min(POP_CAP - miners, 8 + S.level)) return;
 
-    var options = S.pool.filter(function (k) { return UNITS[k].cost <= S.enemyGold; });
-    if (!options.length) return;
-    // build a mixed army: cheaper units more often
-    var weights = options.map(function (k) { return 1 / Math.sqrt(UNITS[k].cost / 100); });
-    var total = weights.reduce(function (a, b) { return a + b; }, 0);
-    var r = Math.random() * total, pick = options[0];
-    for (var i = 0; i < options.length; i++) {
-      r -= weights[i];
-      if (r <= 0) { pick = options[i]; break; }
+    // Decide the next dummy first, then save up for it. Buying whatever is
+    // affordable right now only ever bought the cheapest swordsman.
+    if (!S.eNext || S.pool.indexOf(S.eNext) < 0) {
+      var options = S.pool, roster = {};
+      S.units.forEach(function (o) { if (o.side === 'enemy' && !o.dead) roster[o.key] = (roster[o.key] || 0) + 1; });
+      // a mixed army: cheaper units a bit more often, kinds it already has less often
+      var weights = options.map(function (k) { return 1 / Math.sqrt(UNITS[k].cost / 100) / (1 + (roster[k] || 0) * 0.6); });
+      var total = weights.reduce(function (a, b) { return a + b; }, 0);
+      var r = Math.random() * total;
+      S.eNext = options[0];
+      for (var i = 0; i < options.length; i++) {
+        r -= weights[i];
+        if (r <= 0) { S.eNext = options[i]; break; }
+      }
     }
+    var pick = S.eNext;
+    if (UNITS[pick].cost > S.enemyGold) return;
+    S.eNext = null;
     S.enemyGold -= UNITS[pick].cost;
     S.enemyQueue.push({ key: pick, t: 0, dur: TRAIN[pick] * 1.15 });
   }
@@ -3791,6 +3758,7 @@ body.ctrl #pad{display:flex}
     S.t = 0;
     S.gold = 380;
     S.enemyGold = 40;
+    S.eNext = null;
     S.rate = lv.rate;
     S.mult = lv.mult;
     S.pool = lv.pool;
@@ -4211,7 +4179,7 @@ body.ctrl #pad{display:flex}
   show();
   // the credit must stay on screen
   var c = document.getElementById('credit');
-  if (!c || c.textContent.indexOf('DoonDookStudio') < 0) document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed !important;bottom:4px !important;right:6px !important;z-index:99999 !important;color:#fff !important;font:12px sans-serif !important">Created by: DoonDookStudio v0.2.7</div>');
+  if (!c || c.textContent.indexOf('DoonDookStudio') < 0) document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed !important;bottom:4px !important;right:6px !important;z-index:99999 !important;color:#fff !important;font:12px sans-serif !important">Created by: DoonDookStudio v0.2.8</div>');
 })();
 </script>
 </body>

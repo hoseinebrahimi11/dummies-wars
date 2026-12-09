@@ -2,7 +2,7 @@
    the statue collapse. Seven points carry the whole figure:
      0 hip, 1 neck, 2 head centre, 3 left hand, 4 right hand, 5 left foot, 6 right foot.
    Shoulders and leg pivots are not simulated; they ride the hip->neck torso frame,
-   and each hand/foot hangs within arm/leg length of its joint. drawRagdoll in
+   and each hand/foot is held at arm/leg length from its joint. drawRagdoll in
    rig.js puts the same paper-doll parts on these points. */
 (function (global) {
   'use strict';
@@ -20,7 +20,7 @@
   // sprung toward its animation pose. [spring per step, velocity kept per step].
   // The hip is stiff so the dummy stays where the game put it; head and hands are
   // loose, so they lag behind, flop and overshoot.
-  // Tuned rubbery (Human Fall Flat style): neck, head and hands overshoot and wobble.
+  // Tuned loose (Dummies Football style): stiff limbs swing floppily at the joints.
   var DRIVE_K = [0.22, 0.045, 0.024, 0.022, 0.03, 0.16, 0.16];
   var DRIVE_KEEP = [0.7, 0.9, 0.93, 0.93, 0.91, 0.72, 0.72];
   // How much of a jolt each point takes (the head wobbles most, feet stay planted).
@@ -172,16 +172,13 @@
     b.x -= dx * diff * wb; b.y -= dy * diff * wb;
   }
 
-  // Keep a hand or foot within len of a joint that is not itself simulated. Limbs
-  // are boneless: they may bunch up to minK of their length (drawn as a sagging
-  // noodle) but never stretch past it.
-  function tether(j, q, len, minK) {
+  // Keep a hand or foot at len from a joint that is not itself simulated: limbs
+  // are stiff sticks (Dummies Football style), only the joints flop.
+  function tether(j, q, len) {
     var dx = q.x - j.x, dy = q.y - j.y;
     var d = Math.sqrt(dx * dx + dy * dy) || 0.001;
-    var to = d > len ? len : d < len * minK ? len * minK : d;
-    if (to === d) return;
-    q.x = j.x + dx / d * to;
-    q.y = j.y + dy / d * to;
+    q.x = j.x + dx / d * len;
+    q.y = j.y + dy / d * len;
   }
 
   proto.solve = function () {
@@ -191,10 +188,10 @@
     // the soft hip-head link keeps the neck from folding flat
     stick(P[0], P[2], this.dTorso + this.dHead, 0.5, 0.25);
     var J = this.joints();
-    tether(J.shL, P[3], this.armLen, 0.5);
-    tether(J.shR, P[4], this.armLen, 0.5);
-    tether(J.legL, P[5], this.legLen, 0.72);
-    tether(J.legR, P[6], this.legLen, 0.72);
+    tether(J.shL, P[3], this.armLen);
+    tether(J.shR, P[4], this.armLen);
+    tether(J.legL, P[5], this.legLen);
+    tether(J.legR, P[6], this.legLen);
     var g = this.groundY, lo = this.minX, hi = this.maxX;
     for (var i = 0; i < 7; i++) {
       var q = P[i];

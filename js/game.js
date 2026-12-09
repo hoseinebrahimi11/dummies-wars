@@ -1391,16 +1391,24 @@
     // Its army also grows a little bigger each nation.
     if (fighters >= Math.min(POP_CAP - miners, 8 + S.level)) return;
 
-    var options = S.pool.filter(function (k) { return UNITS[k].cost <= S.enemyGold; });
-    if (!options.length) return;
-    // build a mixed army: cheaper units more often
-    var weights = options.map(function (k) { return 1 / Math.sqrt(UNITS[k].cost / 100); });
-    var total = weights.reduce(function (a, b) { return a + b; }, 0);
-    var r = Math.random() * total, pick = options[0];
-    for (var i = 0; i < options.length; i++) {
-      r -= weights[i];
-      if (r <= 0) { pick = options[i]; break; }
+    // Decide the next dummy first, then save up for it. Buying whatever is
+    // affordable right now only ever bought the cheapest swordsman.
+    if (!S.eNext || S.pool.indexOf(S.eNext) < 0) {
+      var options = S.pool, roster = {};
+      S.units.forEach(function (o) { if (o.side === 'enemy' && !o.dead) roster[o.key] = (roster[o.key] || 0) + 1; });
+      // a mixed army: cheaper units a bit more often, kinds it already has less often
+      var weights = options.map(function (k) { return 1 / Math.sqrt(UNITS[k].cost / 100) / (1 + (roster[k] || 0) * 0.6); });
+      var total = weights.reduce(function (a, b) { return a + b; }, 0);
+      var r = Math.random() * total;
+      S.eNext = options[0];
+      for (var i = 0; i < options.length; i++) {
+        r -= weights[i];
+        if (r <= 0) { S.eNext = options[i]; break; }
+      }
     }
+    var pick = S.eNext;
+    if (UNITS[pick].cost > S.enemyGold) return;
+    S.eNext = null;
     S.enemyGold -= UNITS[pick].cost;
     S.enemyQueue.push({ key: pick, t: 0, dur: TRAIN[pick] * 1.15 });
   }
@@ -2373,6 +2381,7 @@
     S.t = 0;
     S.gold = 380;
     S.enemyGold = 40;
+    S.eNext = null;
     S.rate = lv.rate;
     S.mult = lv.mult;
     S.pool = lv.pool;
